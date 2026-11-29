@@ -1,5 +1,5 @@
 /**
- * SOMOY Authentication UI Logic (Sign In / Create Account + EN/BN toggle)
+ * SOMOY Authentication UI Logic (Sign In / Create Account, EN/BN, Cinema Dark)
  */
 document.addEventListener("DOMContentLoaded", () => {
   const tabLogin = document.getElementById("tab-login");
@@ -11,13 +11,15 @@ document.addEventListener("DOMContentLoaded", () => {
   const submitBtn = document.getElementById("auth-submit");
   const formHeading = document.getElementById("auth-heading");
   const formSubtext = document.getElementById("auth-subtext");
-  const rememberRow = document.getElementById("remember-row");
+  const disclaimerEl = document.getElementById("auth-disclaimer");
   const authForm = document.getElementById("auth-form");
   const alertBox = document.getElementById("auth-alert");
   const togglePwdBtn = document.getElementById("toggle-password");
   const togglePwdIcon = document.getElementById("toggle-password-icon");
   const langEnBtn = document.getElementById("lang-en");
   const langBnBtn = document.getElementById("lang-bn");
+  const themeToggle = document.getElementById("theme-toggle");
+  const themeIcon = document.getElementById("theme-icon");
 
   let mode = "login";
   let lang = "en";
@@ -26,28 +28,41 @@ document.addEventListener("DOMContentLoaded", () => {
     en: {
       loginTab: "Sign in",
       registerTab: "Create account",
-      loginHeading: "Welcome back",
-      loginSub: "Sign in to check today's medicines and family reports.",
-      registerHeading: "Create your family account",
-      registerSub: "One place for your parents' reports, prescriptions, and reminders.",
+      loginHeading: 'Welcome <span class="serif-accent">back</span>',
+      loginSub: "Family healthcare records and daily medicine care.",
+      registerHeading: 'Create <span class="serif-accent">account</span>',
+      registerSub: "Organize your family's reports and prescriptions in one place.",
       loginCta: "Sign in",
       registerCta: "Create account",
-      heroTitle: "Care for your family, clearly organized in Bangla.",
-      heroLead: "Upload blood reports and prescriptions, verify every extracted detail yourself, and keep daily medicine schedules on track.",
+      disclaimer: "SOMOY organizes your confirmed medical records. It does not diagnose or change doses.",
     },
     bn: {
       loginTab: "সাইন ইন",
       registerTab: "নতুন অ্যাকাউন্ট",
-      loginHeading: "স্বাগতম",
-      loginSub: "পরিবারের আজকের ওষুধ ও রিপোর্ট দেখতে সাইন ইন করুন।",
-      registerHeading: "পারিবারিক অ্যাকাউন্ট খুলুন",
-      registerSub: "মা-বাবা ও প্রিয়জনদের রিপোর্ট, প্রেসক্রিপশন ও ওষুধের সময়সূচি এক জায়গায়।",
+      loginHeading: '<span class="serif-accent">স্বাগতম</span>',
+      loginSub: "পরিবারের স্বাস্থ্য তথ্য ও প্রতিদিনের ওষুধের রুটিন।",
+      registerHeading: 'নতুন <span class="serif-accent">অ্যাকাউন্ট</span>',
+      registerSub: "পরিবারের রিপোর্ট ও প্রেসক্রিপশন এক জায়গায় গুছিয়ে রাখুন।",
       loginCta: "সাইন ইন করুন",
       registerCta: "অ্যাকাউন্ট তৈরি করুন",
-      heroTitle: "পরিবারের স্বাস্থ্যসেবা, সহজ বাংলায় ও সুরক্ষিতভাবে।",
-      heroLead: "রিপোর্ট ও প্রেসক্রিপশন আপলোড করুন, নিজে যাচাই করে নিশ্চিত করুন এবং প্রতিদিনের ওষুধের রুটিন ঠিক রাখুন।",
+      disclaimer: "সময় আপনার নিশ্চিত করা স্বাস্থ্য তথ্য গুছিয়ে রাখে। এটি রোগ নির্ণয় বা ডোজ পরিবর্তন করে না।",
     },
   };
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("somoy_theme", theme);
+    const isDark = theme === "dark";
+    themeIcon.className = isDark ? "bi bi-sun" : "bi bi-moon";
+    themeToggle.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
+  }
+
+  applyTheme(localStorage.getItem("somoy_theme") || "light");
+
+  themeToggle.addEventListener("click", () => {
+    const current = document.documentElement.getAttribute("data-theme");
+    applyTheme(current === "dark" ? "light" : "dark");
+  });
 
   function showAlert(message, type = "error") {
     alertBox.textContent = message;
@@ -64,15 +79,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const t = copy[lang];
     tabLogin.textContent = t.loginTab;
     tabRegister.textContent = t.registerTab;
-    document.getElementById("hero-title").textContent = t.heroTitle;
-    document.getElementById("hero-lead").textContent = t.heroLead;
+    disclaimerEl.textContent = t.disclaimer;
 
     if (mode === "login") {
-      formHeading.textContent = t.loginHeading;
+      formHeading.innerHTML = t.loginHeading;
       formSubtext.textContent = t.loginSub;
       submitBtn.textContent = t.loginCta;
     } else {
-      formHeading.textContent = t.registerHeading;
+      formHeading.innerHTML = t.registerHeading;
       formSubtext.textContent = t.registerSub;
       submitBtn.textContent = t.registerCta;
     }
@@ -89,7 +103,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     nameGroup.classList.toggle("d-none", !isRegister);
     nameInput.required = isRegister;
-    rememberRow.classList.toggle("d-none", isRegister);
     passwordInput.setAttribute("autocomplete", isRegister ? "new-password" : "current-password");
     renderCopy();
   }
