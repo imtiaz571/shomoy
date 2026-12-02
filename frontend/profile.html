@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Document history | SOMOY</title>
+<link rel="stylesheet" href="assets/css/app.css"><link rel="stylesheet" href="assets/css/dashboard.css"><link rel="stylesheet" href="assets/css/workspace.css">
+</head><body data-page="profile">
+<header class="top"><a class="wordmark" href="dashboard.html">Somoy</a><button class="quiet" id="logout">Sign out</button></header>
+<div class="workspace">
+<nav aria-label="Your workspace">
+  <p class="eyebrow">Your workspace</p>
+    <a href="dashboard.html" >
+    <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/></svg>
+    <span class="long-label">Household</span><span class="short-label" aria-label="Household">Home</span>
+  </a>
+    <a href="profile.html" aria-current="location">
+    <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h7l2 3h9v11H3z"/></svg>
+    <span class="long-label">Documents</span><span class="short-label" aria-label="Documents">Files</span>
+  </a>
+    <a href="timeline.html" >
+    <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v16h18 M6 15l4-5 4 2 6-7"/></svg>
+    <span class="long-label">Timeline</span><span class="short-label" aria-label="Timeline">Tests</span>
+  </a>
+    <a href="medicines.html" >
+    <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l7-7a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7-7z M8 9l7 7"/></svg>
+    <span class="long-label">Medicines</span><span class="short-label" aria-label="Medicines">Meds</span>
+  </a>
+    <a href="ai-assistant.html" >
+    <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v13H9l-5 4z M8 9h8 M8 12h5"/></svg>
+    <span class="long-label">Record assistant</span><span class="short-label" aria-label="Record assistant">Ask</span>
+  </a>
+  </nav>
+<main>
+  <section class="record-owner"><div><p class="eyebrow">Record for</p><h2 id="owner-name">Family member</h2></div>
+    <label>Switch member<select id="person" disabled><option>Loading…</option></select></label></section>
+  <h1>Document history</h1><p id="notice" role="status">Loading profile…</p><section id="content" hidden></section>
+</main></div>
+<script src="assets/js/api.js"></script><script src="assets/js/workspace.js"></script></body></html>
