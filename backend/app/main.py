@@ -19,6 +19,11 @@ from pydantic import BaseModel, Field
 from pymongo import MongoClient
 from pymongo.errors import DuplicateKeyError
 
+from .processing.report_parser import suggested_report_rows
+from .safety.confirmation_gate import CONFIRMED, EXTRACTED, PENDING_REVIEW, review_status
+from .safety.range_checker import printed_range_status
+from .services.report_analysis import analyze_line
+
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 hasher = PasswordHasher()
 DOCUMENT_BLOCK_BYTES = 4 * 1024 * 1024
@@ -28,7 +33,7 @@ DOCUMENT_BLOCK_BYTES = 4 * 1024 * 1024
 async def lifespan(app):
     secret = os.getenv("JWT_SECRET", "")
     if len(secret) < 32 or not os.getenv("MONGODB_URI"):
-        raise RuntimeError("Configure MONGODB_URI and a 32-character or longer JWT_SECRET in backend/.env")
+        raise RuntimeError("Configure MONGODB_URI and a JWT_SECRET of at least 32 characters")
     with MongoClient(os.environ["MONGODB_URI"], serverSelectionTimeoutMS=8000) as client:
         db = client[os.getenv("MONGODB_DB", "somoy")]
         db.users.create_index("email", unique=True)
@@ -40,8 +45,19 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
-                   allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[origin for value in os.getenv("SOMOY_FRONTEND_ORIGINS", "").split(",")
+                   if (origin := value.strip().rstrip("/"))],
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
+)
+
+
+@app.get("/health", include_in_schema=False)
+def health():
+    return {"status": "ok"}
 
 
 class Credentials(BaseModel):
@@ -127,12 +143,25 @@ def owned_profile(profile_id: str, uid: str = Depends(owner)):
 @app.get("/api/profiles/{profile_id}")
 def profile_details(profile=Depends(owned_profile)):
     records = app.state.db.reports.find(
-        {"profile_id": profile["_id"], "user_id": profile["user_id"]}, {"filename": 1, "kind": 1, "review": 1}
+        {"profile_id": profile["_id"], "user_id": profile["user_id"]},
+        {"filename": 1, "kind": 1, "review": 1, "status": 1, "content_type": 1},
     ).sort("_id", -1)
-    return {"name": profile["name"], "reports": [
-        {"id": str(record["_id"]), "filename": record["filename"],
-         "kind": record.get("kind", "report"), "review": record.get("review")} for record in records
-    ]}
+    reports = []
+    for record in records:
+        status = review_status(record)
+        kind = record.get("kind", "report")
+        review = record.get("review") if status == CONFIRMED else None
+        if review and kind == "report":
+            review = {**review, "lines": [
+                {**line, "range_status": printed_range_status(line["value"], line.get("detail", ""))}
+                for line in review["lines"]
+            ]}
+        reports.append({
+            "id": str(record["_id"]), "filename": record["filename"],
+            "kind": kind, "status": status, "review": review,
+            "content_type": record.get("content_type"),
+        })
+    return {"name": profile["name"], "reports": reports}
 
 
 @app.post("/api/profiles/{profile_id}/reports", status_code=201)
@@ -150,7 +179,7 @@ async def upload_report(request: Request, filename: str, kind: Literal["report",
         raise HTTPException(415, "Choose a PDF, JPEG or PNG report.")
     result = await run_in_threadpool(app.state.db.reports.insert_one, {
         "profile_id": profile["_id"], "user_id": profile["user_id"], "filename": filename,
-        "content_type": mime, "kind": kind, "content": bytes(data)
+        "content_type": mime, "kind": kind, "content": bytes(data), "status": PENDING_REVIEW,
     })
     return {"id": str(result.inserted_id), "filename": filename}
 
@@ -179,13 +208,70 @@ class ReviewedLine(BaseModel):
 class RecordReview(BaseModel):
     recorded_on: date
     lines: list[ReviewedLine] = Field(min_length=1, max_length=100)
+    verified_against_original: Literal[True]
+
+
+class ExtractedText(BaseModel):
+    text: str = Field(min_length=1, max_length=12_000, pattern=r"\S")
+    truncated: bool = False
+
+
+@app.get("/api/profiles/{profile_id}/reports/{report_id}/extract")
+def get_extraction(report_id: str, profile=Depends(owned_profile)):
+    query = {"_id": ObjectId(report_id) if ObjectId.is_valid(report_id) else None,
+             "profile_id": profile["_id"], "user_id": profile["user_id"], "status": EXTRACTED}
+    record = app.state.db.reports.find_one(query, {"extraction": 1})
+    if not record or not record.get("extraction"):
+        raise HTTPException(404, "This document has no unverified extraction.")
+    return record["extraction"]
+
+
+@app.post("/api/profiles/{profile_id}/reports/{report_id}/extract")
+def save_extraction(report_id: str, data: ExtractedText, profile=Depends(owned_profile)):
+    query = {"_id": ObjectId(report_id) if ObjectId.is_valid(report_id) else None,
+             "profile_id": profile["_id"], "user_id": profile["user_id"]}
+    reports = app.state.db.reports
+    record = reports.find_one(query, {"kind": 1, "status": 1, "review": 1, "content_type": 1})
+    if record is None:
+        raise HTTPException(404, "Record not found.")
+    supported = {"image/png", "image/jpeg"}
+    if record.get("kind") != "prescription":
+        supported.add("application/pdf")
+    if record.get("content_type") not in supported:
+        raise HTTPException(415, "Text extraction is unavailable for this file type.")
+    text = data.text.strip()
+    draft = {"text": text, "truncated": data.truncated,
+             "lines": suggested_report_rows(text) if record.get("kind") != "prescription" else []}
+    query["$or"] = [{"status": {"$in": [PENDING_REVIEW, EXTRACTED]}},
+                    {"status": {"$exists": False}, "review": None}]
+    result = reports.update_one(query, {"$set": {"status": EXTRACTED, "extraction": draft}})
+    if not result.matched_count:
+        raise HTTPException(409, "This document has already been reviewed.")
+    return draft
+
+
+@app.get("/api/profiles/{profile_id}/reports/{report_id}/analysis")
+def report_analysis(report_id: str, profile=Depends(owned_profile)):
+    query = {"_id": ObjectId(report_id) if ObjectId.is_valid(report_id) else None,
+             "profile_id": profile["_id"], "user_id": profile["user_id"]}
+    record = app.state.db.reports.find_one(query, {"kind": 1, "status": 1, "review": 1})
+    if not record or record.get("kind", "report") != "report":
+        raise HTTPException(404, "Report not found.")
+    if review_status(record) != CONFIRMED:
+        raise HTTPException(409, "Check and confirm the report before viewing its analysis.")
+    return {"lines": [analyze_line(line) for line in record["review"]["lines"]]}
 
 
 @app.post("/api/profiles/{profile_id}/reports/{report_id}/confirm")
 def confirm_record(report_id: str, review: RecordReview, profile=Depends(owned_profile)):
     query = {"_id": ObjectId(report_id) if ObjectId.is_valid(report_id) else None,
-             "profile_id": profile["_id"], "user_id": profile["user_id"]}
-    updated = app.state.db.reports.update_one(query, {"$set": {"review": review.model_dump(mode="json")}})
+             "profile_id": profile["_id"], "user_id": profile["user_id"],
+             "$or": [{"status": {"$in": [PENDING_REVIEW, EXTRACTED, CONFIRMED]}},
+                     {"status": {"$exists": False}}]}
+    updated = app.state.db.reports.update_one(query, {"$set": {
+        "review": review.model_dump(mode="json", exclude={"verified_against_original"}),
+        "status": CONFIRMED,
+    }, "$unset": {"extraction": ""}})
     if not updated.matched_count:
         raise HTTPException(404, "Record not found.")
     return {"confirmed": True}
