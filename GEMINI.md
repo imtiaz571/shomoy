@@ -3,14 +3,16 @@
 ## 1. Project Overview
 - **Product:** SOMOY — AI-Powered Family Healthcare Assistant for Bangladesh.
 - **Stack:**
-  - **Frontend:** PHP 8 + Bootstrap 5 + Vanilla JS + Chart.js (`frontend/`)
-  - **Backend:** FastAPI + Motor (MongoDB) + OpenCV + Tesseract OCR + Gemini 2.5 Flash + APScheduler (`backend/`)
+  - **Web layer:** PHP 8 + Bootstrap 5 + Vanilla JS + Chart.js (`frontend/`)
+  - **Backend:** FastAPI + PyMongo (MongoDB) + OpenCV + Tesseract OCR + Gemini 2.5 Flash + APScheduler (`backend/`)
   - **Database:** MongoDB (`database/init_db.js`, `database/seed_demo.js`)
   - **Tests & Docs:** `tests/`, `docs/`
 - **Core Safety Rule (Non-Negotiable):**
   - Nothing extracted by OCR/AI is ever used until a user explicitly confirms it (`status: "extracted"` -> `"confirmed"`).
   - Reminders, health timeline charts, and AI assistant answers run on **confirmed records only**.
   - SOMOY never diagnoses diseases and never recommends or changes medicine doses.
+
+Use PHP for page rendering, shared includes, navigation, and public API configuration. Keep database access, auth, verification rules, OCR, and AI processing in FastAPI. The MVP runs PHP and FastAPI on Vercel and uses Cloudflare Free for custom-domain DNS.
 
 ## 2. Current Project State
 - **File structure:** Scaffolded from `ENGINEERING_PLAN.md` with `.php` frontend pages (`index.php`, `dashboard.php`, `profile.php`, `upload-report.php`, `upload-prescription.php`, `report-view.php`, `timeline.php`, `ai-assistant.php`).
@@ -19,7 +21,7 @@
   - `frontend/assets/css/app.css` (DESIGN_SYSTEM v2.0 tokens + Cinema Dark)
   - `frontend/assets/js/api.js` (centralized `SOMOY_API` fetch + JWT wrapper)
   - `frontend/assets/js/auth.js` (auth tabs, EN/বাংলা toggle, Light/Dark theme toggle)
-- **Not yet implemented:** Remaining `frontend/*.php`, `frontend/assets/js/*.js`, `backend/app/**/*.py`, `database/*.js`, `tests/*.py`, and `docs/*.md` are currently empty placeholders.
+- **Implementation status:** Check the current source and API routes before treating a planned feature as available.
 - **Local PHP Preview:** XAMPP PHP is at `C:\xampp\php\php.exe` (not on `PATH`). Run:
   `C:\xampp\php\php.exe -S 127.0.0.1:8080 -t frontend`
 
