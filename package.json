@@ -1,0 +1,13 @@
+{
+  "name": "somoy-web",
+  "private": true,
+  "scripts": {
+    "prepare:ocr": "node scripts/prepare-ocr.cjs"
+  },
+  "dependencies": {
+    "@tesseract.js-data/ben": "1.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "pdfjs-dist": "6.5.438",
+    "tesseract.js": "7.0.0"
+  }
+}
