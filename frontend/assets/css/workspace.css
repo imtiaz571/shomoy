@@ -1,0 +1,34 @@
+.record-owner {background:var(--tint);padding:16px var(--inset);border-radius:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.record-owner > div {flex: 1 1 12rem; min-width: 0}
+.record-owner label {display: grid; min-width: 0; max-width: 100%; gap: 4px; font-size: 12px; color: var(--muted)}
+.record-owner select {width: 100%; max-width: 20rem; font-size: 16px; color: var(--ink)}
+#content,#content form {display: grid; gap: 16px; min-width: 0}
+#content {align-items: start; justify-items: stretch}
+#content > p {color: var(--muted)}
+#content form,#content article,.upload-card,.review-source {padding: var(--inset); background: var(--paper); border: 1px solid var(--line); border-radius: 12px; min-width: 0}
+#content article {display: grid; gap: 8px}
+#content article + article {margin-top: 12px}
+#content button {justify-self: start}
+#content fieldset {min-width: 0; margin: 0 0 12px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 12px}
+#content label {display: grid; gap: 4px}
+#content input[type=checkbox] {width: 22px; min-height: 22px}
+#content label:has(input[type=checkbox]) {display: flex; align-items: center; gap: 10px; min-height: 44px}
+.button-row {display: flex; flex-wrap: wrap; gap: 12px}
+.upload-card,.review-source {display: grid; gap: 16px}
+.review-grid {display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,320px),1fr)); align-items: start; gap: var(--gap)}
+.review-source img,.review-source iframe {display: block; width: 100%; max-height: 70vh; object-fit: contain; border: 0}
+.review-source iframe {height: 60vh}
+#content form.assistant-search {background:var(--tint);border:0;padding:clamp(20px,4vw,52px)}
+.assistant-search h2 {font:400 clamp(30px,3.4vw,48px)/1.08 var(--display);letter-spacing:-.035em}
+.assistant-search p {color:var(--muted)}
+.assistant-search input {max-width:48rem}
+.search-suggestions {display:flex;flex-wrap:wrap;gap:8px}
+#content .search-suggestions button {width:auto;min-height:44px;padding:6px 14px;background:var(--paper);color:var(--green);border:1px solid var(--line);border-radius:22px;text-align:left}
+#content .search-suggestions button:hover {border-color:var(--green)}
+@media(max-width: 600px) {
+  .record-owner {align-items: stretch; flex-direction: column}
+  .record-owner > div {flex: none}
+  .record-owner select {max-width: none}
+  .button-row {flex-direction: column}
+  #content button {width: 100%}
+}
