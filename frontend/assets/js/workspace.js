@@ -11,7 +11,7 @@ document.documentElement.dataset.theme = localStorage.getItem("somoy_theme") || 
 
 function signOut() {
   SOMOY_API.clearSession();
-  location.replace("index.html");
+  location.replace("index.php");
 }
 document.querySelector("#logout").onclick = signOut;
 function fail(error) {
@@ -21,7 +21,7 @@ function fail(error) {
 function url(slug, record) {
   const query = new URLSearchParams({id});
   if (record) query.set("record", record);
-  return slug + ".html?" + query;
+  return slug + ".php?" + query;
 }
 function node(tag, text, parent = content) {
   const item = document.createElement(tag);
@@ -234,11 +234,6 @@ async function start() {
   picker.onchange = () => { id = picker.value; location.assign(url(page === "report-view" ? "profile" : page)); };
   if (!id) { id = people[0].id; location.replace(url(page)); return; }
   picker.value = id;
-  for (const destination of document.querySelectorAll("nav a:not([href='dashboard.html'])")) {
-    const address = new URL(destination.href);
-    address.searchParams.set("id", id);
-    destination.href = address.href;
-  }
   apiPath = "/api/profiles/"+encodeURIComponent(id);
   profile = await SOMOY_API.request(apiPath);
   document.querySelector("#owner-name").textContent = profile.name;
