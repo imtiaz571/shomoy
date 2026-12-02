@@ -49,7 +49,7 @@ Section 2 describes the product, users, and constraints. Section 3 lists specifi
 ## 2. Overall Description
 
 ### 2.1 Product Perspective
-SOMOY is a standalone web system with a modular architecture: a web frontend, a FastAPI backend, a MongoDB database, an OCR pipeline (OpenCV + Tesseract), an AI service (Gemini 2.5 Flash), and a scheduler (APScheduler) for medicine reminders.
+SOMOY is a standalone web system with a modular architecture: a PHP 8 web layer, a FastAPI backend, a MongoDB database, an OCR pipeline (OpenCV + Tesseract), an AI service (Gemini 2.5 Flash), and a scheduler (APScheduler) for medicine reminders.
 
 ### 2.2 Product Functions (summary)
 1. User registration, login, and JWT-based authentication.
@@ -66,8 +66,8 @@ SOMOY is a standalone web system with a modular architecture: a web frontend, a 
 - **Rural and semi-urban family users** — need clear, simple Bangla explanations; may have lower digital literacy, so UI language must be simple.
 
 ### 2.4 Operating Environment
-- Browser-based frontend (HTML, Bootstrap 5, JavaScript, Chart.js).
-- Backend: FastAPI (Python) with MongoDB (accessed via the Motor async driver).
+- PHP 8 renders pages and shared templates. Bootstrap 5, vanilla JavaScript, and Chart.js provide browser styling and interaction. The MVP uses Vercel for PHP and FastAPI and Cloudflare Free for custom-domain DNS.
+- Backend: FastAPI (Python) with MongoDB (accessed via PyMongo).
 - External services: Gemini 2.5 Flash API; Tesseract OCR running server-side.
 
 ### 2.5 Design and Implementation Constraints
@@ -179,9 +179,9 @@ Core collections (logical model — MongoDB is schema-flexible, so the fields be
 
 ## 6. External Interface Requirements
 
-- **User interface:** Responsive web UI (Bootstrap 5) with dashboard, profile view, upload screens, verification screens, report view, timeline with Chart.js charts, and AI assistant view.
+- **User interface:** Responsive PHP-rendered web UI (Bootstrap 5) with dashboard, profile view, upload screens, verification screens, report view, timeline with Chart.js charts, and AI assistant view.
 - **APIs:** REST API provided by FastAPI; interactive documentation at `/docs`. Indicative endpoints (final paths are a design decision):
-  - `POST /auth/register`, `POST /auth/login`
+  - `POST /api/auth/register`, `POST /api/auth/login`
   - `GET/POST /profiles`, `GET/PUT/DELETE /profiles/{id}`
   - `POST /reports/upload`, `GET /reports/{id}`, `POST /reports/{id}/confirm`
   - `POST /prescriptions/upload`, `POST /prescriptions/{id}/confirm`
