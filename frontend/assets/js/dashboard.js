@@ -11,7 +11,7 @@ const form = document.querySelector("#member-form");
 
 function signOut() {
   SOMOY_API.clearSession();
-  location.replace("index.html");
+  location.replace("index.php");
 }
 
 function showError(error) {
@@ -32,7 +32,7 @@ async function loadMembers() {
       const heading = document.createElement("h2");
       heading.textContent = profile.name;
       const link = document.createElement("a");
-      link.href = "profile.html?id=" + encodeURIComponent(profile.id);
+      link.href = "profile.php?id=" + encodeURIComponent(profile.id);
       link.className = "quiet";
       link.textContent = "Open records";
       link.setAttribute("aria-label", "Open records for " + profile.name);
