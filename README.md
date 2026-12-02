@@ -95,8 +95,8 @@ Organises reports and prescriptions by date. Compare results from different date
 | Component | Technology |
 |---|---|
 | Backend | FastAPI (Python) |
-| Database | MongoDB (via Motor — async Python driver) |
-| Frontend | HTML, Bootstrap 5, JavaScript |
+| Database | MongoDB (via PyMongo) |
+| Web layer | PHP 8, Bootstrap 5, vanilla JavaScript, Chart.js |
 | Report Processing | OpenCV, Tesseract OCR |
 | AI Processing | Gemini 2.5 Flash |
 | Authentication | JWT |
@@ -109,7 +109,7 @@ SOMOY is split into four layers because of one specific risk: OCR and AI can mis
 
 ```text
 ┌─────────────┐      ┌──────────────────┐      ┌─────────────────┐
-│  Frontend   │─────▶│  FastAPI Backend │─────▶│    MongoDB      │
+│ PHP Web App │─────▶│  FastAPI Backend │─────▶│    MongoDB      │
 │ HTML /      │ JWT  │  Auth · Profiles │      │  Users · Family │
 │ Bootstrap / │◀─────│  Reports · Meds  │      │  Reports · Meds │
 │ JS / Chart.js│      │  Timeline · AI   │      │  Reminders      │
@@ -142,7 +142,7 @@ somoy/
 ├── .gitignore                   # .env, venv/, uploads/, __pycache__/
 │
 ├── backend/
-│   ├── requirements.txt         # fastapi, uvicorn, motor, pymongo,
+│   ├── requirements.txt         # fastapi, uvicorn, pymongo,
 │   │                            # python-jose, passlib, opencv-python,
 │   │                            # pytesseract, google-generativeai,
 │   │                            # apscheduler, python-multipart, pydantic
@@ -174,7 +174,7 @@ somoy/
 │       │   └── ai.py
 │       │
 │       ├── api/                 # Thin routers — one file per resource
-│       │   ├── auth.py          # POST /auth/register, /auth/login
+│       │   ├── auth.py          # POST /api/auth/register, /api/auth/login
 │       │   ├── profiles.py      # CRUD /profiles
 │       │   ├── reports.py       # POST /reports/upload, /{id}/confirm
 │       │   ├── prescriptions.py # POST /prescriptions/upload, /{id}/confirm
@@ -208,15 +208,17 @@ somoy/
 │           ├── file_storage.py  # Save uploads under uploads/<profile_id>/
 │           └── time_utils.py    # Dose times, dates (Asia/Dhaka)
 │
-├── frontend/                    # Static — calls the API, holds no logic of record
-│   ├── index.html               # Landing + login/register
-│   ├── dashboard.html           # Family dashboard, today's medicines
-│   ├── profile.html             # One family member: schedule + progress
-│   ├── upload-report.html       # Upload → extracted results → VERIFY screen
-│   ├── upload-prescription.html # Upload → extracted medicines → VERIFY screen
-│   ├── report-view.html         # Results, abnormal highlights, Bangla explanation
-│   ├── timeline.html            # History + Chart.js comparison charts
-│   ├── ai-assistant.html        # Chat grounded in confirmed records
+├── frontend/                    # PHP pages and shared includes
+│   ├── index.php               # Landing + login/register
+│   ├── includes/                # Shared PHP layout, navigation and API configuration
+│   ├── medicines.php           # Medicine schedule and dose tracking
+│   ├── dashboard.php           # Family dashboard, today's medicines
+│   ├── profile.php             # One family member: schedule + progress
+│   ├── upload-report.php       # Upload → extracted results → VERIFY screen
+│   ├── upload-prescription.php # Upload → extracted medicines → VERIFY screen
+│   ├── report-view.php         # Results, abnormal highlights, Bangla explanation
+│   ├── timeline.php            # History + Chart.js comparison charts
+│   ├── ai-assistant.php        # Chat grounded in confirmed records
 │   └── assets/
 │       ├── css/app.css          # Bootstrap overrides only
 │       └── js/
@@ -283,11 +285,23 @@ cp .env.example .env
 uvicorn app.main:app --reload
 ```
 
-Then serve the frontend locally (for example `python -m http.server 5500` inside `frontend/`, then open `http://localhost:5500`) and register a caregiver account.
+From the repository root, serve the PHP frontend with `php -S 127.0.0.1:8080 -t frontend` and open `http://127.0.0.1:8080` to register a caregiver account. On Windows with XAMPP, use `C:\xampp\php\php.exe` if PHP is missing from PATH.
 
-While the backend is running, FastAPI's interactive docs are at `http://localhost:8000/docs` — use them to test `/reports/upload` and `/prescriptions/upload` before wiring the frontend pages.
+For local OCR, run `npm ci` and `npm run prepare:ocr` from the repository root. Vercel's build copies the same OCR engine and language files into its public output. The review screen reads JPEG and PNG files and reports scanned as PDFs of up to eight pages. Recognition runs in the browser and saves its text as an unverified draft. Check suggested rows against the original or enter them manually. After confirmation, the report view shows simple Bangla and English descriptions for common tests and compares numbers only against the report's own printed limits. Prescription text assists manual transcription.
 
-**First-run check (2 minutes):** register → create a family profile → upload the sample report from `tests/fixtures/` → you should land on the verification screen with extracted test rows. If you land anywhere else, the upload → extract → verify flow is broken; fix that before building anything else.
+### Planned deployment
+
+Vercel runs the PHP pages and the current FastAPI endpoints on the same origin. Cloudflare Free manages DNS for a custom domain.
+
+1. Keep `SOMOY_API_BASE` unset on Vercel so the PHP pages call same-origin `/api/` routes. Configure `MONGODB_URI` and `JWT_SECRET` (at least 32 characters) in Vercel's backend environment. Set `MONGODB_DB` if the database name differs from `somoy`.
+2. Test registration, login, and dashboard access on a Vercel preview with fictional data and a test database.
+3. For a custom domain, add it to the Vercel project. Copy the exact DNS records Vercel shows into Cloudflare as **DNS only**, then verify the domain and HTTPS in Vercel.
+
+The Docker image and Cloudflare Worker configuration are optional infrastructure for a future Workers Paid deployment. Native OCR and scheduled reminders remain separate deployment work.
+
+While FastAPI is running, open `http://localhost:8000/docs` to see the API routes available in the current build.
+
+**First-run check:** Register through the PHP page, sign in, and create a fictional family profile. Use the demo script to check the document workflow as extraction becomes available.
 
 ## Environment Variables
 
