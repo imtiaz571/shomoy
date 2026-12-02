@@ -1,0 +1,44 @@
+.workspace {display: grid; grid-template-columns: 224px minmax(0,1fr); min-height: calc(100dvh - 80px)}
+nav {background: var(--paper); border-right:1px solid var(--line); padding: 28px 18px; display: flex; flex-direction: column; align-items: stretch; gap: 4px}
+nav .eyebrow {padding: 0 12px 10px}
+nav a {justify-content:flex-start;gap:10px;border-color:transparent;text-align:left;font-size:14px;padding-inline:12px}
+nav svg {flex-shrink:0}
+nav [aria-current] {background: var(--tint); border-color: transparent}
+.short-label {display: none}
+.workspace main {width: 100%; max-width: 1440px; min-width: 0; padding: var(--gutter); display: flex; flex-direction: column; align-items: stretch; gap: var(--gap)}
+.workspace main > button {align-self: flex-start}
+.household-cover {position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;min-height:clamp(250px,28vw,350px);padding:clamp(26px,5vw,64px);background:#204b36;color:#fff9e3;border-radius:16px}
+.household-cover::after {content:"";position:absolute;z-index:-1;inset:0 0 0 39%;background:linear-gradient(90deg,#204b36,transparent 46%),url("../images/family-care.webp") center 37% / cover}
+.household-cover h1 {text-align:left;text-wrap:initial;font-size:clamp(40px,5vw,74px)}
+.household-cover p {margin-top:16px;color:#f1f5e1;max-width:22em}
+.directory-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:8px}
+#members {list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:var(--gap)}
+#members li {min-width:0;grid-template-rows:auto 1fr auto}
+.member-initials {display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--tint);color:var(--green);font:600 20px var(--display)}
+#status:empty,#save-error:empty,#notice:empty {display: none}
+#status:not(:empty) {padding: var(--inset); background: var(--paper); border: 1px solid var(--line); border-radius: 12px}
+dialog {color: var(--ink); background: var(--paper); width: min(460px,calc(100% - 32px)); max-height: 90dvh; padding: var(--inset); border: 1px solid var(--line); border-radius: 12px}
+dialog::backdrop {background: #192e2380}
+dialog form {display: grid; gap: 12px}
+.actions {display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px}
+@media(max-width: 900px) {
+  .workspace {grid-template-columns: 176px minmax(0,1fr)}
+  nav {padding: 16px}
+  nav a {padding-inline: 12px}
+}
+@media(max-width: 720px) {
+  .workspace {display: block}
+  nav {display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); padding: 8px var(--gutter); gap: 6px; border:0;border-bottom:1px solid var(--line)}
+  nav a {flex-direction:column;justify-content:center;gap:3px;font-size:12px;padding:5px 2px;min-height:53px}
+  nav .eyebrow,.long-label {display: none}
+  .short-label {display: inline}
+  nav [aria-current] {background: var(--tint)}
+  .workspace main {padding-block: 24px 48px}
+}
+@media(max-width: 600px) {
+  .household-cover {min-height:215px}
+  .household-cover::after {inset-inline-start:32%;background-image:linear-gradient(90deg,#204b36,#204b3680 48%,transparent),url("../images/family-care.webp")}
+  .household-cover p {max-width:15em;font-size:14px}
+  #members a {width: 100%}
+  .actions > button {flex: 1}
+}
