@@ -2,7 +2,12 @@
 .venv/
 .vercel/
 /public/
+node_modules/
+/frontend/assets/ocr/
 venv/
 __pycache__/
 /uploads/*
 !/uploads/.gitkeep
+
+.vercel
+.env*
