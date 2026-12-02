@@ -10,6 +10,8 @@ Companion research: `BEAUTIFUL_WEB_DESIGN_RESEARCH.md` in this folder.
 
 ---
 
+Apply the design tokens and shared layouts through the PHP pages and includes in `frontend/`. Use JavaScript for browser interactions and keep the same typography, theme, and accessibility rules across PHP screens.
+
 ## 1. Why this system looks the way it does (the evidence)
 
 - Users judge a website's visual appeal in **~50 milliseconds**; low visual complexity and category-typical design are rated most appealing (Lindgaard et al., 2006; Google).
