@@ -166,7 +166,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       SOMOY_API.setSession(data.access_token, data.user);
       showAlert("Signed in. Opening your family dashboard...", "success");
-      window.location.href = "dashboard.html";
+      window.location.href = "dashboard.php";
     } catch (err) {
       const msg =
         err.message === "Failed to fetch"
