@@ -6,9 +6,15 @@
 **/__pycache__/
 .pytest_cache/
 tests/
+node_modules/
+frontend/assets/ocr/
+public/frontend/assets/ocr/
 uploads/
 docs/
 database/
+backend/cloudflare/
+backend/Dockerfile
+backend/.dockerignore
 README.md
 DESIGN_SYSTEM.md
 ENGINEERING_PLAN.md
