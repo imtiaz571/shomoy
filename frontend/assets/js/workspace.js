@@ -98,10 +98,73 @@ async function originalDocument(recordId) {
   return new Blob(parts, {type: parts[0].type});
 }
 
-function review() {
+const analysisCopy = {
+  bn: {
+    heading: "যাচাই করা ফল", result: "ফল", range: "রিপোর্টে দেওয়া সীমা", missing: "লেখা হয়নি",
+    outside: "রিপোর্টের সীমার বাইরে", unknown: "এই পরীক্ষার নামের সহজ ব্যাখ্যা এখনও যোগ করা হয়নি।",
+    note: "এই তুলনা শুধু আপনার রিপোর্টে লেখা সীমা দিয়ে করা হয়েছে। ফলের অর্থ বুঝতে চিকিৎসকের সঙ্গে কথা বলতে পারেন।",
+    source: "পরীক্ষা সম্পর্কে আরও পড়ুন (ইংরেজি)",
+  },
+  en: {
+    heading: "Confirmed results", result: "Result", range: "Printed range", missing: "None entered",
+    outside: "Outside the printed range", unknown: "A description for this test name is unavailable.",
+    note: "These comparisons use the limits printed on this report. A healthcare professional can explain what the results mean for you.",
+    source: "Read about this test",
+  },
+};
+
+function showReportAnalysis(analysis) {
+  const section = node("section");
+  section.className = "report-analysis";
+  const language = node("label", "Explanation language / ব্যাখ্যার ভাষা", section);
+  const select = node("select", undefined, language);
+  select.append(new Option("বাংলা", "bn"), new Option("English", "en"));
+  select.value = localStorage.getItem("somoy-report-language") === "en" ? "en" : "bn";
+  const results = node("div", undefined, section);
+
+  function render() {
+    const lang = select.value;
+    const copy = analysisCopy[lang];
+    results.lang = lang;
+    results.replaceChildren();
+    node("h2", copy.heading, results);
+    node("p", copy.note, results);
+    for (const line of analysis.lines) {
+      const card = node("article", undefined, results);
+      node("h3", line.label, card);
+      node("p", `${copy.result}: ${line.value}`, card);
+      node("p", `${copy.range}: ${line.detail || copy.missing}`, card);
+      if (["above", "below"].includes(line.range_status)) {
+        node("strong", copy.outside, card).className = "report-range-alert";
+      }
+      node("p", line.comparison[lang], card);
+      node("p", line.description?.[lang] || copy.unknown, card);
+      if (line.description) link(copy.source, line.description.source, card);
+    }
+  }
+
+  select.onchange = () => { localStorage.setItem("somoy-report-language", select.value); render(); };
+  render();
+}
+
+async function review() {
   const record = profile.reports.find(item => item.id === params.get("record"));
   if (!record) { node("p","Choose a document from the profile."); link("View documents",url("profile")); return; }
+  const recordPath = apiPath + "/reports/" + record.id;
+  const extractionPath = recordPath + "/extract";
+  const prescription = record.kind === "prescription";
+  let initialDraft;
+  if (record.status === "extracted") {
+    try { initialDraft = await SOMOY_API.request(extractionPath); }
+    catch (error) { if (error.status !== 404) throw error; }
+  }
   node("p", record.filename);
+  if (record.review && !prescription) {
+    try {
+      showReportAnalysis(await SOMOY_API.request(recordPath + "/analysis"));
+      document.querySelector("main h1").textContent = "Report analysis";
+    } catch (error) { fail(error); }
+  }
   const grid = node("div");
   grid.className = "review-grid";
   const source = node("section", undefined, grid);
@@ -138,7 +201,6 @@ function review() {
       setTimeout(() => URL.revokeObjectURL(address),60000);
     } catch (error) { fail(error); }
   };
-  const prescription = record.kind === "prescription";
   const form = node("form", undefined, grid);
   node("h2", record.review ? "Confirmed details" : "Verify details", form);
   node("p","Copy the details exactly as printed and check them against the original before saving.", form);
@@ -154,27 +216,85 @@ function review() {
     remove.type = "button"; remove.className = "quiet";
     remove.onclick = () => group.remove();
   }
-  (record.review?.lines || [{}]).forEach(addLine);
+  (record.review?.lines || initialDraft?.lines || []).forEach(addLine);
+  if (!lines.childElementCount) addLine();
+  if (!record.review) {
+    const draftBox = node("div", undefined, source);
+    function showDraft(draft) {
+      draftBox.replaceChildren();
+      const details = node("details", undefined, draftBox);
+      details.open = true;
+      node("summary", "Unverified text from the document", details);
+      node("p", "Compare this text with the original. Enter or correct every detail you plan to save.", details);
+      if (draft.truncated) node("p", "This draft reached its text limit. Add any remaining entries from the original manually.", details);
+      node("p", draft.text, details).className = "ocr-draft-text";
+    }
+    if (initialDraft) showDraft(initialDraft);
+    const pdf = record.content_type === "application/pdf" && !prescription;
+    if (pdf || ["image/jpeg", "image/png"].includes(record.content_type)) {
+      const extract = node("button", pdf ? "Read text from PDF" : "Read text from image", source);
+      extract.type = "button";
+      extract.className = "quiet";
+      extract.onclick = async () => {
+        extract.disabled = true;
+        notice.textContent = "Reading text in this browser…";
+        let readError;
+        try {
+          const moduleUrl = new URL("assets/js/report-ocr.mjs", location.href);
+          const {readDocumentText, DocumentReadError} = await import(moduleUrl.href);
+          readError = DocumentReadError;
+          const reading = await readDocumentText(await originalDocument(record.id), (pageNumber, total) => {
+            notice.textContent = `Reading PDF page ${pageNumber} of ${total}…`;
+          });
+          if (!reading.text) {
+            notice.textContent = "No text was found. Enter the details manually or try a clearer scan.";
+            return;
+          }
+          const draft = await SOMOY_API.request(extractionPath, {
+            method: "POST",
+            body: JSON.stringify(reading),
+          });
+          showDraft(draft);
+          if (draft.lines.length && [...lines.querySelectorAll("input")].every(input => !input.value.trim())) {
+            lines.replaceChildren();
+            draft.lines.forEach(addLine);
+          }
+          notice.textContent = "Text is ready to review against the original.";
+        } catch (error) {
+          if (error.status) fail(error);
+          else notice.textContent = readError && error instanceof readError ? error.message
+            : "Could not read the document. You can enter the details manually.";
+        } finally {
+          extract.disabled = false;
+        }
+      };
+    }
+  }
   const add = node("button","Add row",form);
   add.type = "button"; add.className = "quiet"; add.onclick = () => addLine();
   const checked = field(form,"I checked these entries against the original document. ","checkbox","",true);
   const save = node("button","Save confirmed details",form);
   save.className = "primary";
+  save.disabled = true;
+  checked.onchange = () => { save.disabled = !checked.checked; };
   form.onsubmit = async event => {
     event.preventDefault();
     const entries = Array.from(lines.children, group => Object.fromEntries(
       Array.from(group.querySelectorAll("input"), input => [input.name,input.value.trim()])));
     if (!entries.length || !checked.checked) {notice.textContent = "Add and verify at least one row."; return;}
     save.disabled = true;
+    checked.disabled = true;
     try {
-      await SOMOY_API.request(apiPath+"/reports/"+record.id+"/confirm",{method:"POST",
-        body:JSON.stringify({recorded_on:date.value,lines:entries})});
-      location.assign(url(prescription ? "medicines" : "timeline"));
-    } catch (error) { fail(error); save.disabled = false; }
+      await SOMOY_API.request(recordPath+"/confirm",{method:"POST",
+        body:JSON.stringify({recorded_on:date.value,lines:entries,verified_against_original:checked.checked})});
+      if (prescription) location.assign(url("medicines"));
+      else location.reload();
+    } catch (error) { fail(error); checked.disabled = false; save.disabled = !checked.checked; }
   };
 }
 function confirmed() {
-  return profile.reports.filter(r => r.review).sort((a,b) => b.review.recorded_on.localeCompare(a.review.recorded_on));
+  return profile.reports.filter(r => r.status === "confirmed" && r.review)
+    .sort((a,b) => b.review.recorded_on.localeCompare(a.review.recorded_on));
 }
 function displayEntries(records, term = "", parent = content) {
   let count = 0;
@@ -184,7 +304,14 @@ function displayEntries(records, term = "", parent = content) {
     if (!entries.length) continue;
     const group = node("article",undefined,parent);
     node("strong", r.review.recorded_on, group);
-    entries.forEach(line => node("p",[line.label,line.value,line.detail].filter(Boolean).join(" · "),group));
+    entries.forEach(line => {
+      const rangeNote = {
+        below: "Outside the printed range (lower end)",
+        above: "Outside the printed range (upper end)",
+        within: "Within the printed range"
+      }[line.range_status];
+      node("p", [line.label,line.value,line.detail,rangeNote].filter(Boolean).join(" · "), group);
+    });
     link(r.filename,url("report-view",r.id),group);
     count += entries.length;
   }
@@ -241,7 +368,7 @@ async function start() {
   content.hidden = false;
   if (page === "profile") overview();
   else if (page.startsWith("upload-")) upload();
-  else if (page === "report-view") review();
+  else if (page === "report-view") await review();
   else if (page === "ai-assistant") assistant();
   else history();
 }
