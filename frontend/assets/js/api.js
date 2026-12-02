@@ -3,7 +3,7 @@
  * Centralizes base URL, JWT Authorization header, and JSON error handling.
  */
 const SOMOY_API = (() => {
-  const BASE_URL = window.SOMOY_API_BASE || "";
+  const BASE_URL = window.SOMOY_API_BASE || document.querySelector('meta[name="somoy-api-base"]')?.content || "";
   const TOKEN_KEY = "somoy_access_token";
   const USER_KEY = "somoy_user";
 
