@@ -1,12 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "node -e \"require('node:fs').cpSync('frontend/assets', 'public/frontend/assets', { recursive: true })\"",
+  "buildCommand": "node -e \"require('node:fs').cpSync('frontend/assets', 'public/frontend/assets', { recursive: true })\" && npm run prepare:ocr -- public/frontend/assets/ocr",
   "outputDirectory": "public",
   "functions": {
     "api/site.php": {
       "runtime": "vercel-php@0.9.0",
-      "excludeFiles": "{backend/**,frontend/assets/**}"
+      "excludeFiles": "{backend/**,frontend/assets/**,node_modules/**,public/**}"
     },
     "api/**/*.py": {
       "excludeFiles": "{frontend/**,public/**}"
@@ -16,6 +16,7 @@
     { "source": "/", "destination": "/frontend/index.php", "permanent": false }
   ],
   "rewrites": [
-    { "source": "/frontend/:page(index|dashboard|profile|upload-report|upload-prescription|report-view|timeline|medicines|ai-assistant).php", "destination": "/api/site.php?__somoy_page=:page" }
+    { "source": "/frontend/:page(index|dashboard|profile|upload-report|upload-prescription|report-view|timeline|medicines|ai-assistant).php", "destination": "/api/site.php?__somoy_page=:page" },
+    { "source": "/api/:area(auth|profiles)/:path+", "destination": "/api/backend?__somoy_api_path=:area/:path+" }
   ]
 }
