@@ -1,4 +1,21 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "fastapi"
+  "framework": null,
+  "buildCommand": "node -e \"require('node:fs').cpSync('frontend/assets', 'public/frontend/assets', { recursive: true })\"",
+  "outputDirectory": "public",
+  "functions": {
+    "api/site.php": {
+      "runtime": "vercel-php@0.9.0",
+      "excludeFiles": "{backend/**,frontend/assets/**}"
+    },
+    "api/**/*.py": {
+      "excludeFiles": "{frontend/**,public/**}"
+    }
+  },
+  "redirects": [
+    { "source": "/", "destination": "/frontend/index.php", "permanent": false }
+  ],
+  "rewrites": [
+    { "source": "/frontend/:page(index|dashboard|profile|upload-report|upload-prescription|report-view|timeline|medicines|ai-assistant).php", "destination": "/api/site.php?__somoy_page=:page" }
+  ]
 }
