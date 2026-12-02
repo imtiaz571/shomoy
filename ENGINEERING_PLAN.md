@@ -2,7 +2,7 @@
 
 **Role perspective:** System Engineering plan
 **System:** SOMOY — AI-Powered Family Healthcare Assistant
-**Stack:** FastAPI (Python) · MongoDB · HTML / Bootstrap 5 / JavaScript · OpenCV + Tesseract OCR · Gemini 2.5 Flash · JWT · Chart.js · APScheduler
+**Stack:** PHP 8 · Bootstrap 5 / JavaScript · FastAPI (Python) · MongoDB · OpenCV + Tesseract OCR · Gemini 2.5 Flash · JWT · Chart.js · APScheduler
 **Team:** 3 developers (Backend & DB / AI & Report Processing / Frontend & Integration)
 
 > Core engineering rule for the whole project: **Nothing extracted by OCR/AI is ever used until a user confirms it.** Reminders, timeline, and AI answers run on confirmed records only. This rule shapes the folder structure, the database (`status: extracted → confirmed`), and the timeline — the verification screen is on the critical path, not an optional extra.
@@ -13,9 +13,12 @@
 
 ```text
 Browser (Bootstrap 5 + JS + Chart.js)
+        │  HTML rendered by PHP 8 (Vercel)
+        ▼
+PHP web layer (pages, navigation, templates, public API configuration)
         │  HTTPS / JSON, JWT in header
         ▼
-FastAPI Backend
+FastAPI Backend (Vercel Functions for the current MVP)
  ├── API layer          routes only — validate, call a service, return
  ├── Service layer      business logic — reports, medicines, timeline, AI
  ├── Processing layer   OCR (OpenCV + Tesseract) → AI structuring (Gemini)
@@ -23,7 +26,7 @@ FastAPI Backend
  └── Scheduler          APScheduler — dose reminders, refill alerts
         │
         ▼
-MongoDB (Motor)  +  Local file storage for uploaded images (uploads/)
+MongoDB (PyMongo) + private object storage for deployed uploads
         │
         ▼
 External: Gemini 2.5 Flash API
@@ -46,7 +49,7 @@ somoy/
 ├── .gitignore                   # .env, venv/, uploads/, __pycache__/
 │
 ├── backend/
-│   ├── requirements.txt         # fastapi, uvicorn, motor, pymongo,
+│   ├── requirements.txt         # fastapi, uvicorn, pymongo,
 │   │                            # python-jose, passlib, opencv-python,
 │   │                            # pytesseract, google-generativeai,
 │   │                            # apscheduler, python-multipart, pydantic
@@ -78,7 +81,7 @@ somoy/
 │       │   └── ai.py
 │       │
 │       ├── api/                 # thin routers, one file per resource
-│       │   ├── auth.py          # POST /auth/register, /auth/login
+│       │   ├── auth.py          # POST /api/auth/register, /api/auth/login
 │       │   ├── profiles.py      # CRUD /profiles
 │       │   ├── reports.py       # POST /reports/upload, /{id}/confirm
 │       │   ├── prescriptions.py # POST /prescriptions/upload, /{id}/confirm
@@ -114,15 +117,17 @@ somoy/
 │           ├── file_storage.py  # save uploads under uploads/<profile_id>/
 │           └── time_utils.py    # dose times, date handling (Asia/Dhaka)
 │
-├── frontend/                    # Dev 3 owns — static, calls the API
-│   ├── index.html               # landing + login/register
-│   ├── dashboard.html           # family dashboard, today's medicines
-│   ├── profile.html             # one family member: schedule + progress
-│   ├── upload-report.html       # upload → extracted results → VERIFY screen
-│   ├── upload-prescription.html # upload → extracted medicines → VERIFY screen
-│   ├── report-view.html         # results, abnormal highlights, Bangla explanation
-│   ├── timeline.html            # history + Chart.js comparison charts
-│   ├── ai-assistant.html        # chat grounded in confirmed records
+├── frontend/                    # Dev 3 owns — PHP pages and shared includes
+│   ├── index.php               # landing + login/register
+│   ├── includes/                # Shared PHP layout, navigation and API configuration
+│   ├── medicines.php           # Medicine schedule and dose tracking
+│   ├── dashboard.php           # family dashboard, today's medicines
+│   ├── profile.php             # one family member: schedule + progress
+│   ├── upload-report.php       # upload → extracted results → VERIFY screen
+│   ├── upload-prescription.php # upload → extracted medicines → VERIFY screen
+│   ├── report-view.php         # results, abnormal highlights, Bangla explanation
+│   ├── timeline.php            # history + Chart.js comparison charts
+│   ├── ai-assistant.php        # chat grounded in confirmed records
 │   └── assets/
 │       ├── css/app.css          # Bootstrap overrides only
 │       └── js/
@@ -151,6 +156,16 @@ somoy/
     ├── api-contract.md          # agreed endpoints + payloads (Hour 0–2)
     └── demo-script.md           # the 4-step final demo, with fallback data
 ```
+
+### PHP web layer and deployment
+
+Use PHP 8 for page entry points, reusable layouts and navigation, template rendering, and public configuration. Bootstrap styles the rendered HTML. Vanilla JavaScript handles browser interactions, API calls, and Chart.js. New web screens belong in `frontend/*.php`, with shared templates in `frontend/includes/`.
+
+FastAPI owns authentication, authorization, MongoDB writes, the confirmation gate, OCR, AI processing, and reminder logic. PHP pages render the interface and use the API contract for persisted data and actions.
+
+Deploy the PHP pages and the current FastAPI endpoints together on Vercel. PHP serves the interface via the existing community runtime, and the browser calls FastAPI under the same origin. Cloudflare Free manages DNS for a custom domain. Keep MongoDB credentials and JWT signing secrets in the backend environment.
+
+Verify account creation, login, and authenticated dashboard access in a Vercel preview before configuring the custom domain. Plan native OCR hosting, private upload storage, and scheduled reminders as separate deployment milestones. Cloudflare Containers requires Workers Paid.
 
 ### Ownership map
 
