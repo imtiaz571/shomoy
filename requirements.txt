@@ -1,1 +1,7 @@
--r backend/requirements.txt
+# Keep in sync with backend/requirements.txt for Vercel's Python builder.
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
+pymongo>=4.9,<5
+python-dotenv>=1,<2
+argon2-cffi>=23,<27
+PyJWT>=2.8,<3
