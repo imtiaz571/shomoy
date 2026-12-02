@@ -27,12 +27,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const copy = {
     en: {
       loginTab: "Sign in",
-      registerTab: "Create account",
-      loginHeading: 'Welcome <span class="serif-accent">back</span>',
-      loginSub: "Family healthcare records and daily medicine care.",
-      registerHeading: 'Create <span class="serif-accent">account</span>',
+      registerTab: "Create an account",
+      loginHeading: 'Welcome back.',
+      loginSub: "Sign in to manage your family’s records.",
+      registerHeading: 'Create your SOMOY account',
       registerSub: "Organize your family's reports and prescriptions in one place.",
-      loginCta: "Sign in",
+      loginCta: "Sign in to household",
       registerCta: "Create account",
       disclaimer: "SOMOY organizes your confirmed medical records. It does not diagnose or change doses.",
     },
@@ -53,7 +53,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.documentElement.setAttribute("data-theme", theme);
     localStorage.setItem("somoy_theme", theme);
     const isDark = theme === "dark";
-    themeIcon.className = isDark ? "bi bi-sun" : "bi bi-moon";
+    themeIcon.textContent = isDark ? "☼" : "◐";
     themeToggle.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
   }
 
@@ -77,6 +77,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function renderCopy() {
     const t = copy[lang];
+    document.documentElement.lang = lang;
+    const bn = lang === "bn";
+    document.getElementById("name-label").textContent = bn ? "পুরো নাম" : "Full name";
+    document.getElementById("email-label").textContent = bn ? "ইমেইল ঠিকানা" : "Email address";
+    document.getElementById("password-label").textContent = bn ? "পাসওয়ার্ড" : "Password";
+    document.getElementById("cover-caption").textContent = bn ? "আপনার পরিবারের স্বাস্থ্য নথি।" : "Your family’s health records.";
+    document.getElementById("mode-prompt").textContent = mode === "login"
+      ? (bn ? "সময়ে নতুন?" : "New to Somoy?") : (bn ? "আগেই অ্যাকাউন্ট আছে?" : "Already have an account?");
     tabLogin.textContent = t.loginTab;
     tabRegister.textContent = t.registerTab;
     disclaimerEl.textContent = t.disclaimer;
@@ -98,8 +106,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const isRegister = mode === "register";
     tabLogin.classList.toggle("active", !isRegister);
     tabRegister.classList.toggle("active", isRegister);
-    tabLogin.setAttribute("aria-selected", String(!isRegister));
-    tabRegister.setAttribute("aria-selected", String(isRegister));
+    tabLogin.hidden = !isRegister;
+    tabRegister.hidden = isRegister;
 
     nameGroup.classList.toggle("d-none", !isRegister);
     nameInput.required = isRegister;
@@ -109,6 +117,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   tabLogin.addEventListener("click", () => setMode("login"));
   tabRegister.addEventListener("click", () => setMode("register"));
+  setMode("login");
 
   langEnBtn.addEventListener("click", () => {
     lang = "en";
@@ -127,7 +136,7 @@ document.addEventListener("DOMContentLoaded", () => {
   togglePwdBtn.addEventListener("click", () => {
     const isHidden = passwordInput.type === "password";
     passwordInput.type = isHidden ? "text" : "password";
-    togglePwdIcon.className = isHidden ? "bi bi-eye-slash" : "bi bi-eye";
+    togglePwdIcon.textContent = isHidden ? "Hide" : "Show";
     togglePwdBtn.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
   });
 
@@ -157,11 +166,11 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       SOMOY_API.setSession(data.access_token, data.user);
       showAlert("Signed in. Opening your family dashboard...", "success");
-      window.location.href = "dashboard.php";
+      window.location.href = "dashboard.html";
     } catch (err) {
       const msg =
         err.message === "Failed to fetch"
-          ? "Cannot reach the SOMOY API server at http://localhost:8000. Start the backend to sign in."
+          ? "Cannot reach Somoy. Check your connection and try again."
           : err.message;
       showAlert(msg, "error");
     } finally {
