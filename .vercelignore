@@ -1,0 +1,14 @@
+.env
+**/.env
+**/.env.*
+**/venv/
+**/.venv/
+**/__pycache__/
+.pytest_cache/
+tests/
+uploads/
+README.md
+DESIGN_SYSTEM.md
+ENGINEERING_PLAN.md
+GEMINI.md
+SRS.md
