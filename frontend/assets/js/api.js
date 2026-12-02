@@ -3,7 +3,7 @@
  * Centralizes base URL, JWT Authorization header, and JSON error handling.
  */
 const SOMOY_API = (() => {
-  const BASE_URL = window.SOMOY_API_BASE || "http://localhost:8000";
+  const BASE_URL = window.SOMOY_API_BASE || "";
   const TOKEN_KEY = "somoy_access_token";
   const USER_KEY = "somoy_user";
 
@@ -43,9 +43,11 @@ const SOMOY_API = (() => {
 
     if (!response.ok) {
       const message = data?.detail || `Request failed (${response.status})`;
-      throw new Error(message);
+      const error = new Error(Array.isArray(message) ? message.map(item => item.msg).join(". ") : message);
+      error.status = response.status;
+      throw error;
     }
-    return data;
+    return response.ok && !isJson ? response.blob() : data;
   }
 
   return {
