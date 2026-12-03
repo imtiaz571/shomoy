@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 413 112" role="img" aria-labelledby="title">
+  <title id="title">SHOMOY</title>
+  <!-- Two people share the same hourglass silhouette. -->
+  <g fill="#155542">
+    <path d="M13 29h76c-3 15-17 21-32 27 15 6 29 12 32 27H13c3-15 17-21 32-27C30 50 16 44 13 29Z"/>
+    <circle cx="51" cy="16" r="7"/>
+    <circle cx="51" cy="96" r="7"/>
+  </g>
+  <!-- Lowercase lettering is drawn as outlines so the asset needs no font. -->
+  <g fill="none" stroke="#155542" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M148 49c-6-6-26-8-26 4 0 11 27 6 27 18 0 12-21 13-29 5"/>
+    <path d="M164 29v51m0-20c0-19 29-22 29-3v23"/>
+    <ellipse cx="226" cy="62" rx="17" ry="18"/>
+    <path d="M259 80V45m0 15c0-19 24-22 24-3v23m0-20c0-19 24-22 24-3v23"/>
+    <ellipse cx="339" cy="62" rx="17" ry="18"/>
+  </g>
+  <path d="M362 45h8l9 23 9-23h8l-17 43c-4 10-11 13-20 10l2-7c7 2 10-1 13-10l-12-36Z" fill="#155542" transform="translate(4)"/>
+</svg>
