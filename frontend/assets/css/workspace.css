@@ -26,8 +26,18 @@
 .schedule-tags {display:flex;flex-wrap:wrap;gap:8px}
 .slot-pill,.meal-tag {display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:600;background:var(--tint);color:var(--green)}
 .meal-tag {background:var(--canvas);border:1px solid var(--line);color:var(--ink)}
-.schedule-item {display:grid;gap:4px;padding-top:8px;border-top:1px solid var(--line)}
+.schedule-item {display:grid;gap:6px;padding-top:10px;border-top:1px solid var(--line)}
 .schedule-item:first-of-type {padding-top:0;border-top:0}
+.adherence-score {font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.adherence-bar {height:10px;border-radius:999px;background:var(--tint);overflow:hidden}
+.adherence-bar > span {display:block;height:100%;background:var(--green);border-radius:999px;transition:width .2s ease}
+.dose-actions {display:flex;flex-wrap:wrap;gap:8px}
+.dose-status,.reminder-pill {justify-self:start;display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;background:var(--tint);color:var(--green)}
+.dose-missed,.reminder-overdue {background:#f9e7e2;color:var(--error)}
+.dose-skipped,.reminder-upcoming {background:var(--canvas);border:1px solid var(--line);color:var(--muted)}
+.refill-alert-card {border-color:var(--error)}
+#content form.supply-row {padding:12px;gap:10px}
+.supply-inputs {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px}
 #content form.assistant-search {background:var(--tint);border:0;padding:clamp(20px,4vw,52px)}
 .assistant-search h2 {font:400 clamp(30px,3.4vw,48px)/1.08 var(--display);letter-spacing:-.035em}
 .assistant-search p {color:var(--muted)}
