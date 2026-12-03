@@ -23,6 +23,11 @@
 .report-analysis > label {justify-self:start}
 .report-analysis p,.report-analysis h3 {overflow-wrap:anywhere}
 .report-range-alert {color:var(--error)}
+.schedule-tags {display:flex;flex-wrap:wrap;gap:8px}
+.slot-pill,.meal-tag {display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:600;background:var(--tint);color:var(--green)}
+.meal-tag {background:var(--canvas);border:1px solid var(--line);color:var(--ink)}
+.schedule-item {display:grid;gap:4px;padding-top:8px;border-top:1px solid var(--line)}
+.schedule-item:first-of-type {padding-top:0;border-top:0}
 #content form.assistant-search {background:var(--tint);border:0;padding:clamp(20px,4vw,52px)}
 .assistant-search h2 {font:400 clamp(30px,3.4vw,48px)/1.08 var(--display);letter-spacing:-.035em}
 .assistant-search p {color:var(--muted)}
