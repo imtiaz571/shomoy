@@ -1,0 +1,81 @@
+import re
+
+from ..safety.ai_guardrails import CARE_REQUEST
+from ..safety.confirmation_gate import CONFIRMED, review_status
+from .report_analysis import TERMS, analyze_line, comparable_label
+
+
+COPY = {
+    "en": {
+        "refusal": "Ask your doctor about diagnosis or changes to medicines. I can show what your confirmed records say or help you prepare questions for your visit.",
+        "missing": "I couldn’t find an answer in this profile’s confirmed records. Try a test or medicine name, or ask what to discuss with your doctor.",
+        "found": "Here’s what the confirmed records say.",
+        "doctor": "You can take these questions to your doctor.",
+        "prompts": [
+            "What do these results mean for me, and which should we follow up on?",
+            "When should I repeat any tests or schedule my next visit?",
+            "Can we review my current prescriptions and clarify any instructions?",
+        ],
+    },
+    "bn": {
+        "refusal": "রোগ নির্ণয় বা ওষুধ বদলানোর বিষয়ে চিকিৎসকের সঙ্গে কথা বলুন। যাচাই করা নথি দেখাতে বা চিকিৎসকের জন্য প্রশ্ন তৈরি করতে সাহায্য করতে পারি।",
+        "missing": "এই প্রোফাইলের যাচাই করা নথিতে উত্তর খুঁজে পাইনি। পরীক্ষা বা ওষুধের নাম লিখুন, অথবা চিকিৎসকের কাছে কী জিজ্ঞেস করবেন তা জানতে চান।",
+        "found": "যাচাই করা নথিতে যা লেখা আছে।",
+        "doctor": "চিকিৎসকের কাছে এই প্রশ্নগুলো নিয়ে যেতে পারেন।",
+        "prompts": [
+            "এই ফলগুলোর অর্থ কী, আর কোন ফল নিয়ে আবার কথা বলা দরকার?",
+            "কোনো পরীক্ষা আবার করতে হলে কখন করব, আর পরেরবার কখন দেখা করব?",
+            "আমার বর্তমান প্রেসক্রিপশন ও ওষুধ খাওয়ার নির্দেশগুলো কি বুঝিয়ে বলবেন?",
+        ],
+    },
+}
+
+DOCTOR = re.compile(r"(?:ask|questions?|discuss|prepare).{0,50}\bdoctor\b|চিকিৎসকের কাছে|ডাক্তারকে|ডাক্তারের কাছে")
+OUTSIDE = re.compile(r"\b(?:out of range|outside (?:the )?(?:printed )?range|abnormal)\b|সীমার বাইরে|অস্বাভাবিক")
+MEDICINES = re.compile(r"\b(?:confirmed|prescribed|listed) medicines\b|\b(?:list|show) (?:my )?(?:medicines|prescriptions)\b|যাচাই করা ওষুধ|ওষুধের তালিকা")
+LATEST = re.compile(r"\b(?:latest|last|recent) (?:lab |test )?(?:results|report)\b|সর্বশেষ (?:রিপোর্ট|ফলাফল|পরীক্ষা)")
+
+
+def mentions(question, label):
+    normalized = comparable_label(label)
+    aliases = next((aliases for aliases, *_ in TERMS if normalized in aliases), (normalized,))
+    return any(re.search(r"(?<!\w)" + re.escape(alias) + r"(?!\w)", question) for alias in aliases if alias)
+
+
+def answer_records(question, language, records):
+    copy = COPY[language]
+    question = comparable_label(question)
+    reply = {"message": copy["missing"], "entries": [], "doctor_questions": []}
+    if CARE_REQUEST.search(question):
+        return {**reply, "message": copy["refusal"]}
+    if DOCTOR.search(question):
+        return {**reply, "message": copy["doctor"], "doctor_questions": copy["prompts"]}
+
+    outside, medicines, latest = (bool(pattern.search(question)) for pattern in (OUTSIDE, MEDICINES, LATEST))
+    for record in records:
+        if review_status(record) != CONFIRMED:
+            continue
+        kind = record.get("kind", "report")
+        if ((outside or latest) and kind != "report") or (medicines and kind != "prescription"):
+            continue
+        review = record["review"]
+        for line in review["lines"]:
+            if not (outside or medicines or latest or mentions(question, line["label"])):
+                continue
+            analysis = analyze_line(line) if kind == "report" else {}
+            if outside and analysis.get("range_status") not in ("above", "below"):
+                continue
+            reply["entries"].append({
+                "record_id": str(record["_id"]), "recorded_on": review["recorded_on"],
+                "kind": kind, "label": line["label"], "value": line["value"],
+                "detail": line.get("detail", ""), "meal_instruction": line.get("meal_instruction", ""),
+                "comparison": analysis.get("comparison", {}).get(language),
+                "explanation": (analysis.get("description") or {}).get(language),
+            })
+            if len(reply["entries"]) == 12:
+                break
+        if (reply["entries"] and latest) or len(reply["entries"]) == 12:
+            break
+    if reply["entries"]:
+        reply["message"] = copy["found"]
+    return reply
