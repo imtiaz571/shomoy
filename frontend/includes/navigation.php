@@ -11,7 +11,7 @@ $active = isset($destinations[$page]) ? $page : 'profile';
 <nav aria-label="Your workspace">
   <p class="eyebrow">Your workspace</p>
   <?php foreach ($destinations as $slug => [$label, $short, $icon]): ?>
-  <a href="<?= $slug ?>.php<?= $slug !== 'dashboard' && $id !== '' ? '?id=' . rawurlencode($id) : '' ?>" <?= $slug === $active ? 'aria-current="location"' : '' ?>>
+  <a href="<?= htmlspecialchars(somoy_page_url($slug, $slug !== 'dashboard' && $id !== '' ? ['id' => $id] : []), ENT_QUOTES, 'UTF-8') ?>" <?= $slug === $active ? 'aria-current="location"' : '' ?>>
     <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="<?= $icon ?>"/></svg>
     <span class="long-label"><?= $label ?></span><span class="short-label" aria-label="<?= $label ?>"><?= $short ?></span>
   </a>
