@@ -19,9 +19,11 @@ from pydantic import BaseModel, Field
 from pymongo import MongoClient
 from pymongo.errors import DuplicateKeyError
 
+from .processing.prescription_parser import suggested_prescription_rows
 from .processing.report_parser import suggested_report_rows
 from .safety.confirmation_gate import CONFIRMED, EXTRACTED, PENDING_REVIEW, review_status
 from .safety.range_checker import printed_range_status
+from .services.prescription_service import analyze_prescription_line, build_medicine_schedule
 from .services.report_analysis import analyze_line
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
@@ -234,14 +236,12 @@ def save_extraction(report_id: str, data: ExtractedText, profile=Depends(owned_p
     record = reports.find_one(query, {"kind": 1, "status": 1, "review": 1, "content_type": 1})
     if record is None:
         raise HTTPException(404, "Record not found.")
-    supported = {"image/png", "image/jpeg"}
-    if record.get("kind") != "prescription":
-        supported.add("application/pdf")
+    supported = {"image/png", "image/jpeg", "application/pdf"}
     if record.get("content_type") not in supported:
         raise HTTPException(415, "Text extraction is unavailable for this file type.")
     text = data.text.strip()
-    draft = {"text": text, "truncated": data.truncated,
-             "lines": suggested_report_rows(text) if record.get("kind") != "prescription" else []}
+    parser = suggested_prescription_rows if record.get("kind") == "prescription" else suggested_report_rows
+    draft = {"text": text, "truncated": data.truncated, "lines": parser(text)}
     query["$or"] = [{"status": {"$in": [PENDING_REVIEW, EXTRACTED]}},
                     {"status": {"$exists": False}, "review": None}]
     result = reports.update_one(query, {"$set": {"status": EXTRACTED, "extraction": draft}})
@@ -260,6 +260,30 @@ def report_analysis(report_id: str, profile=Depends(owned_profile)):
     if review_status(record) != CONFIRMED:
         raise HTTPException(409, "Check and confirm the report before viewing its analysis.")
     return {"lines": [analyze_line(line) for line in record["review"]["lines"]]}
+
+
+@app.get("/api/profiles/{profile_id}/reports/{report_id}/prescription")
+def prescription_analysis(report_id: str, profile=Depends(owned_profile)):
+    query = {"_id": ObjectId(report_id) if ObjectId.is_valid(report_id) else None,
+             "profile_id": profile["_id"], "user_id": profile["user_id"]}
+    record = app.state.db.reports.find_one(query, {"kind": 1, "status": 1, "review": 1})
+    if not record or record.get("kind") != "prescription":
+        raise HTTPException(404, "Prescription not found.")
+    if review_status(record) != CONFIRMED:
+        raise HTTPException(409, "Check and confirm the prescription before viewing its schedule.")
+    return {
+        "recorded_on": str(record["review"]["recorded_on"]),
+        "lines": [analyze_prescription_line(line) for line in record["review"]["lines"]],
+    }
+
+
+@app.get("/api/profiles/{profile_id}/medicines")
+def medicine_schedule(profile=Depends(owned_profile)):
+    records = list(app.state.db.reports.find(
+        {"profile_id": profile["_id"], "user_id": profile["user_id"], "kind": "prescription"},
+        {"filename": 1, "kind": 1, "review": 1, "status": 1},
+    ))
+    return build_medicine_schedule(records)
 
 
 @app.post("/api/profiles/{profile_id}/reports/{report_id}/confirm")
