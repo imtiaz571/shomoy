@@ -23,25 +23,40 @@
 .report-analysis > label {justify-self:start}
 .report-analysis p,.report-analysis h3 {overflow-wrap:anywhere}
 .report-range-alert {color:var(--error)}
-.schedule-tags {display:flex;flex-wrap:wrap;gap:8px}
-.slot-pill,.meal-tag {display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:600;background:var(--tint);color:var(--green)}
-.meal-tag {background:var(--canvas);border:1px solid var(--line);color:var(--ink)}
-.schedule-item {display:grid;gap:6px;padding-top:10px;border-top:1px solid var(--line)}
-.schedule-item:first-of-type {padding-top:0;border-top:0}
-.adherence-score {font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
-.adherence-bar {height:10px;border-radius:999px;background:var(--tint);overflow:hidden}
-.adherence-bar > span {display:block;height:100%;background:var(--green);border-radius:999px;transition:width .2s ease}
-.dose-actions {display:flex;flex-wrap:wrap;gap:8px}
-.dose-status,.reminder-pill {justify-self:start;display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;background:var(--tint);color:var(--green)}
-.dose-missed,.reminder-overdue {background:#f9e7e2;color:var(--error)}
-.dose-skipped,.reminder-upcoming {background:var(--canvas);border:1px solid var(--line);color:var(--muted)}
-.refill-alert-card {border-color:var(--error)}
-#content form.supply-row {padding:12px;gap:10px}
-.supply-inputs {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px}
+.medicine-plans {display:grid;gap:12px}
+.medicine-reminder {color:var(--error);font-weight:700}
+.medicine-reminder:empty {display:none}
+.dose-row,.dose-time-field {display:grid;gap:8px;padding-block:8px}
+.dose-row {border-top:1px solid var(--line)}
 #content form.assistant-search {background:var(--tint);border:0;padding:clamp(20px,4vw,52px)}
-.assistant-search h2 {font:400 clamp(30px,3.4vw,48px)/1.08 var(--display);letter-spacing:-.035em}
 .assistant-search p {color:var(--muted)}
-.assistant-search input {max-width:48rem}
+.assistant-search select {width:max-content;max-width:100%}
+.assistant-fields,.assistant-results,.assistant-entry {display:grid;gap:12px;min-width:0}
+.assistant-fields {max-width:560px}
+.assistant-search input {width:100%}
+.assistant-results {max-width:560px;overflow-wrap:anywhere}
+.assistant-results p {margin:0}
+.assistant-entry {padding-block:var(--inset);border-top:1px solid var(--line)}
+.assistant-entry h2 {margin:0}
+.assistant-value {font-variant-numeric:tabular-nums;font-weight:700}
+.assistant-entry a {min-height:44px;display:inline-flex;align-items:center;justify-self:start}
+.assistant-question {justify-self:end;background:var(--ink);color:var(--canvas);border-radius:999px;padding:10px 18px}
+.timeline-trend,.timeline-history,.timeline-readings {display:grid;gap:16px;min-width:0}
+.timeline-trend {padding:var(--inset);background:var(--paper);border:1px solid var(--line);border-radius:16px}
+.timeline-trend select,.timeline-history select {width:min(100%, 26rem);border-radius:999px}
+.timeline-chart {position:relative;height:clamp(15rem, 36vw, 24rem);min-width:0}
+.timeline-readings table {width:100%;border-collapse:collapse;table-layout:fixed;text-align:left}
+.timeline-readings caption {text-align:left;font-weight:600;padding-bottom:8px}
+.timeline-readings th,.timeline-readings td {border-top:1px solid var(--line);padding:8px;vertical-align:middle}
+.timeline-readings th:last-child {width:42%}
+.timeline-readings td:nth-child(2),.timeline-history time {font-variant-numeric:tabular-nums}
+.timeline-history ol {margin:0;padding:0;list-style:none}
+.timeline-history li {display:grid;grid-template-columns:minmax(6rem, 9rem) minmax(0, 1fr);gap:12px;align-items:baseline;padding-block:8px;border-top:1px solid var(--line)}
+.timeline-history li p,.timeline-history time,.timeline-trend label,.timeline-history label {color:var(--muted)}
+.timeline-history a,.timeline-readings a {display:inline-flex;align-items:center;min-height:44px}
+.assistant-fields:lang(bn), .assistant-results:lang(bn) {font-family:"Hind Siliguri","Noto Sans Bengali",sans-serif}
+#content form.assistant-search input {border-radius:999px}
+#content > .assistant-status:empty {display:none}
 .search-suggestions {display:flex;flex-wrap:wrap;gap:8px}
 #content .search-suggestions button {width:auto;min-height:44px;padding:6px 14px;background:var(--paper);color:var(--green);border:1px solid var(--line);border-radius:22px;text-align:left}
 #content .search-suggestions button:hover {border-color:var(--green)}
