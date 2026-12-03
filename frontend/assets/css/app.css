@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Baskervville:wght@400;600&family=DM+Sans:wght@400;500;600;700&display=swap");
-
 :root {
   color-scheme: light;
   --canvas: #f6f7ef; --paper: #fffef9; --ink: #1c322c; --muted: #58685e;
@@ -35,12 +33,9 @@ button:disabled {opacity:.65;cursor:wait}
 .primary:hover {filter:brightness(1.09)}
 .quiet:hover,nav a:hover,.button-row a:hover {border-color:var(--green)}
 .top {min-height:76px;padding:12px var(--gutter);display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
-.wordmark {display:inline-flex;align-items:center;gap:10px;color:var(--green);font:600 35px/.95 var(--display);letter-spacing:-.065em;text-decoration:none}
-.wordmark::before {content:"";display:block;width:30px;height:32px;background:currentColor;
-  mask:radial-gradient(ellipse at 100% 100%,#000 65%,transparent 67%) left top/48% 48%,
-       radial-gradient(ellipse at 0 100%,#000 65%,transparent 67%) right top/48% 48%,
-       radial-gradient(ellipse at 100% 0,#000 65%,transparent 67%) left bottom/48% 48%,
-       radial-gradient(ellipse at 0 0,#000 65%,transparent 67%) right bottom/48% 48%;mask-repeat:no-repeat}
+.wordmark {display:inline-flex;align-items:center;min-width:0;min-height:44px}
+.wordmark img {display:block;width:155px;max-width:100%;height:auto}
+[data-theme=dark] .wordmark img {filter:brightness(0) invert(1)}
 .controls,.language-switch {display:flex;align-items:center;gap:4px}
 .controls {gap:16px}
 .language-switch {padding:3px;background:var(--tint);border-radius:24px}
