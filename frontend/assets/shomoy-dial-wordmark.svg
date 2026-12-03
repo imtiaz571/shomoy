@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 449 96" role="img" aria-labelledby="title">
+  <title id="title">SHOMOY</title>
+  <g fill="none" stroke="#183E32" stroke-width="12" stroke-linejoin="round">
+    <path d="M62 28c-6-6-13-9-23-9-13 0-21 6-21 15 0 21 46 8 46 27 0 10-9 16-24 16-10 0-20-4-27-11"/>
+    <path d="M84 14v68m46-68v68M84 47h46"/>
+    <circle cx="178" cy="48" r="29"/>
+    <path d="M231 82V19l29 33 29-33v63"/>
+    <circle cx="342" cy="48" r="29"/>
+    <path d="m383 17 25 33 25-33m-25 33v32"/>
+  </g>
+  <path d="M178 34v14l10 7" fill="none" stroke="#183E32" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
