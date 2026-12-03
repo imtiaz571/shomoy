@@ -113,17 +113,90 @@ const analysisCopy = {
   },
 };
 
-function showReportAnalysis(analysis) {
-  const section = node("section");
-  section.className = "report-analysis";
+const prescriptionCopy = {
+  bn: {
+    heading: "নিশ্চিত করা প্রেসক্রিপশন",
+    scheduleHeading: "দৈনিক ওষুধের সময়সূচি",
+    recordsHeading: "নিশ্চিত করা প্রেসক্রিপশনসমূহ",
+    dose: "মাত্রা / ডোজ",
+    timing: "নির্ধারিত সময় ও নির্দেশনা",
+    missing: "উল্লেখ করা হয়নি",
+    note: "এখানে কেবল আপনার নিশ্চিত করা তথ্য হুবহু দেখানো হয়েছে। চিকিৎসকের পরামর্শ ছাড়া কোনো ওষুধ বা ডোজ পরিবর্তন করবেন না।",
+    scheduleNote: "শুধুমাত্র নিশ্চিত করা প্রেসক্রিপশন থেকে এই দৈনিক সময়সূচি তৈরি হয়েছে।",
+    viewSchedule: "দৈনিক ওষুধের সময়সূচি দেখুন",
+    meals: { before_meal: "খাবার আগে", after_meal: "খাবার পর", with_meal: "খাবারের সাথে" },
+    slots: { morning: "সকাল", noon: "দুপুর", evening: "বিকাল / সন্ধ্যা", night: "রাত", daily: "প্রতিদিন", as_needed: "প্রয়োজনে" },
+  },
+  en: {
+    heading: "Confirmed prescription",
+    scheduleHeading: "Daily medicine schedule",
+    recordsHeading: "Confirmed prescriptions",
+    dose: "Prescribed dose",
+    timing: "Timing as prescribed",
+    missing: "None entered",
+    note: "These details are shown exactly as you confirmed them. Never change a medicine or dose without consulting a doctor.",
+    scheduleNote: "Built strictly from your confirmed prescriptions.",
+    viewSchedule: "View daily medicine schedule",
+    meals: { before_meal: "Before meal", after_meal: "After meal", with_meal: "With meal" },
+    slots: { morning: "Morning", noon: "Noon", evening: "Evening", night: "Night", daily: "Once daily", as_needed: "As needed" },
+  },
+};
+
+function renderLanguagePicker(section, onChange) {
   const language = node("label", "Explanation language / ব্যাখ্যার ভাষা", section);
   const select = node("select", undefined, language);
   select.append(new Option("বাংলা", "bn"), new Option("English", "en"));
   select.value = localStorage.getItem("somoy-report-language") === "en" ? "en" : "bn";
+  select.onchange = () => {
+    localStorage.setItem("somoy-report-language", select.value);
+    onChange(select.value);
+  };
+  return select;
+}
+
+function showPrescriptionSummary(analysis) {
+  const section = node("section");
+  section.className = "report-analysis prescription-analysis";
+  const select = renderLanguagePicker(section, render);
   const results = node("div", undefined, section);
 
-  function render() {
-    const lang = select.value;
+  function render(lang = select.value) {
+    const copy = prescriptionCopy[lang];
+    results.lang = lang;
+    results.replaceChildren();
+    node("h2", copy.heading, results);
+    node("p", copy.note, results);
+    for (const line of analysis.lines) {
+      const card = node("article", undefined, results);
+      node("h3", line.label, card);
+      node("p", `${copy.dose}: ${line.value}`, card);
+      node("p", `${copy.timing}: ${line.detail || copy.missing}`, card);
+      if (line.slots?.length || line.meal_instruction || line.duration) {
+        const tags = node("div", undefined, card);
+        tags.className = "schedule-tags";
+        for (const slot of line.slots || []) {
+          if (copy.slots[slot]) node("span", copy.slots[slot], tags).className = "slot-pill";
+        }
+        if (line.meal_instruction && copy.meals[line.meal_instruction]) {
+          node("span", copy.meals[line.meal_instruction], tags).className = "meal-tag";
+        }
+        if (line.duration) node("span", line.duration, tags).className = "slot-pill";
+      }
+      if (line.summary?.[lang]) node("p", line.summary[lang], card);
+    }
+    link(copy.viewSchedule, url("medicines"), results);
+  }
+
+  render();
+}
+
+function showReportAnalysis(analysis) {
+  const section = node("section");
+  section.className = "report-analysis";
+  const select = renderLanguagePicker(section, render);
+  const results = node("div", undefined, section);
+
+  function render(lang = select.value) {
     const copy = analysisCopy[lang];
     results.lang = lang;
     results.replaceChildren();
@@ -143,7 +216,6 @@ function showReportAnalysis(analysis) {
     }
   }
 
-  select.onchange = () => { localStorage.setItem("somoy-report-language", select.value); render(); };
   render();
 }
 
@@ -159,10 +231,15 @@ async function review() {
     catch (error) { if (error.status !== 404) throw error; }
   }
   node("p", record.filename);
-  if (record.review && !prescription) {
+  if (record.review) {
     try {
-      showReportAnalysis(await SOMOY_API.request(recordPath + "/analysis"));
-      document.querySelector("main h1").textContent = "Report analysis";
+      if (prescription) {
+        showPrescriptionSummary(await SOMOY_API.request(recordPath + "/prescription"));
+        document.querySelector("main h1").textContent = "Confirmed prescription";
+      } else {
+        showReportAnalysis(await SOMOY_API.request(recordPath + "/analysis"));
+        document.querySelector("main h1").textContent = "Report analysis";
+      }
     } catch (error) { fail(error); }
   }
   const grid = node("div");
@@ -228,9 +305,19 @@ async function review() {
       node("p", "Compare this text with the original. Enter or correct every detail you plan to save.", details);
       if (draft.truncated) node("p", "This draft reached its text limit. Add any remaining entries from the original manually.", details);
       node("p", draft.text, details).className = "ocr-draft-text";
+      if (draft.lines?.length) {
+        const apply = node("button", "Use suggested rows", details);
+        apply.type = "button";
+        apply.className = "quiet";
+        apply.onclick = () => {
+          lines.replaceChildren();
+          draft.lines.forEach(addLine);
+          notice.textContent = "Suggested rows loaded. Check every detail against the original.";
+        };
+      }
     }
     if (initialDraft) showDraft(initialDraft);
-    const pdf = record.content_type === "application/pdf" && !prescription;
+    const pdf = record.content_type === "application/pdf";
     if (pdf || ["image/jpeg", "image/png"].includes(record.content_type)) {
       const extract = node("button", pdf ? "Read text from PDF" : "Read text from image", source);
       extract.type = "button";
@@ -259,7 +346,9 @@ async function review() {
             lines.replaceChildren();
             draft.lines.forEach(addLine);
           }
-          notice.textContent = "Text is ready to review against the original.";
+          notice.textContent = draft.lines.length
+            ? "Suggested entries are ready. Check every detail against the original before confirming."
+            : "Text was extracted, but no structured rows were matched automatically. Enter the details manually.";
         } catch (error) {
           if (error.status) fail(error);
           else notice.textContent = readError && error instanceof readError ? error.message
@@ -281,7 +370,10 @@ async function review() {
     event.preventDefault();
     const entries = Array.from(lines.children, group => Object.fromEntries(
       Array.from(group.querySelectorAll("input"), input => [input.name,input.value.trim()])));
-    if (!entries.length || !checked.checked) {notice.textContent = "Add and verify at least one row."; return;}
+    if (!entries.length || entries.some(entry => !entry.label || !entry.value) || !checked.checked) {
+      notice.textContent = "Complete every required row and verify against the original.";
+      return;
+    }
     save.disabled = true;
     checked.disabled = true;
     try {
@@ -317,13 +409,59 @@ function displayEntries(records, term = "", parent = content) {
   }
   return count;
 }
+async function medicines() {
+  const data = await SOMOY_API.request(apiPath + "/medicines");
+  const records = confirmed().filter(r => r.kind === "prescription");
+  if (!data.prescriptions.length) {
+    node("p", "No confirmed prescriptions yet.");
+    const actions = node("div");
+    actions.className = "button-row";
+    link("Upload prescription", url("upload-prescription"), actions);
+    link("Review profile documents", url("profile"), actions);
+    return;
+  }
+
+  const section = node("section");
+  section.className = "report-analysis prescription-analysis";
+  const select = renderLanguagePicker(section, render);
+  const scheduleBox = node("div", undefined, section);
+
+  function render(lang = select.value) {
+    const copy = prescriptionCopy[lang];
+    scheduleBox.lang = lang;
+    scheduleBox.replaceChildren();
+    node("h2", copy.scheduleHeading, scheduleBox);
+    node("p", copy.scheduleNote, scheduleBox);
+    for (const group of data.schedule) {
+      const card = node("article", undefined, scheduleBox);
+      card.className = "schedule-group";
+      node("h3", group.title[lang], card);
+      for (const item of group.items) {
+        const rowEl = node("div", undefined, card);
+        rowEl.className = "schedule-item";
+        const parts = [`${item.label} (${item.value})`];
+        if (item.meal_instruction && copy.meals[item.meal_instruction]) {
+          parts.push(copy.meals[item.meal_instruction]);
+        }
+        if (item.duration) parts.push(item.duration);
+        node("strong", parts.join(" · "), rowEl);
+        if (item.detail) node("p", item.detail, rowEl);
+        link(`${item.recorded_on} · ${item.filename}`, url("report-view", item.prescription_id), rowEl);
+      }
+    }
+  }
+
+  render();
+  node("h2", "Confirmed prescriptions");
+  displayEntries(records);
+}
+
 function history() {
-  const meds = page === "medicines";
-  node("p", meds ? "Dose and timing as confirmed from each dated prescription." : "Confirmed results by document date, newest first.");
-  const records = confirmed().filter(r => r.kind === (meds ? "prescription" : "report"));
+  node("p", "Confirmed results by document date, newest first.");
+  const records = confirmed().filter(r => r.kind === "report");
   if (!displayEntries(records)) {
-    node("p",meds ? "No confirmed prescriptions yet." : "No confirmed results yet.");
-    link("Review profile documents",url("profile"));
+    node("p", "No confirmed results yet.");
+    link("Review profile documents", url("profile"));
   }
 }
 function assistant() {
@@ -369,6 +507,7 @@ async function start() {
   if (page === "profile") overview();
   else if (page.startsWith("upload-")) upload();
   else if (page === "report-view") await review();
+  else if (page === "medicines") await medicines();
   else if (page === "ai-assistant") assistant();
   else history();
 }
