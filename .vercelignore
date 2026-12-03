@@ -6,8 +6,10 @@
 **/__pycache__/
 .pytest_cache/
 tests/
+scripts/try-nvidia-assistant.py
 node_modules/
 frontend/assets/ocr/
+frontend/assets/vendor/
 public/frontend/assets/ocr/
 uploads/
 docs/
