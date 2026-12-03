@@ -2,7 +2,7 @@
 
 ## Run locally
 
-Start FastAPI and MongoDB using the README. From the repository root, run `php -S 127.0.0.1:8080 -t frontend`, then open `http://127.0.0.1:8080`. On Windows with XAMPP, use `C:\xampp\php\php.exe` if PHP is missing from PATH.
+Start FastAPI and MongoDB using the README. From the repository root, run `php -S 127.0.0.1:8080 -t frontend api/site.php`, then open `http://127.0.0.1:8080`. On Windows with XAMPP, use `C:\xampp\php\php.exe` if PHP is missing from PATH.
 
 ## Demo flow
 
