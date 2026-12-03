@@ -81,7 +81,7 @@ function field(parent, title, type, value, required, max) {
   const label = node("label", title, parent);
   const input = node("input", undefined, label);
   input.type = type;
-  input.value = value || "";
+  input.value = value ?? "";
   input.required = required;
   if (max) input.maxLength = max;
   return input;
@@ -118,12 +118,27 @@ const prescriptionCopy = {
     heading: "নিশ্চিত করা প্রেসক্রিপশন",
     scheduleHeading: "দৈনিক ওষুধের সময়সূচি",
     recordsHeading: "নিশ্চিত করা প্রেসক্রিপশনসমূহ",
+    adherenceHeading: "আজকের ওষুধ গ্রহণের হার",
+    remindersHeading: "আজকের অনুস্মারক",
+    refillHeading: "রিফিল সতর্কতা",
+    supplyHeading: "মজুত ও রিফিল হিসাব",
     dose: "মাত্রা / ডোজ",
     timing: "নির্ধারিত সময় ও নির্দেশনা",
     missing: "উল্লেখ করা হয়নি",
     note: "এখানে কেবল আপনার নিশ্চিত করা তথ্য হুবহু দেখানো হয়েছে। চিকিৎসকের পরামর্শ ছাড়া কোনো ওষুধ বা ডোজ পরিবর্তন করবেন না।",
     scheduleNote: "শুধুমাত্র নিশ্চিত করা প্রেসক্রিপশন থেকে এই দৈনিক সময়সূচি তৈরি হয়েছে।",
     viewSchedule: "দৈনিক ওষুধের সময়সূচি দেখুন",
+    noScheduledDoses: "আজকের জন্য নির্ধারিত সময়ের কোনো ডোজ নেই।",
+    takenAction: "খাওয়া হয়েছে",
+    missedAction: "বাদ পড়েছে",
+    skippedAction: "এড়িয়ে যাওয়া হয়েছে",
+    saveSupply: "মজুত সংরক্ষণ",
+    remainingLabel: "বাকি সংখ্যা",
+    thresholdLabel: "সতর্কতা সীমা",
+    unitLabel: "একক (যেমন: টি / মি.লি.)",
+    leftText: "বাকি",
+    doseStates: { taken: "খাওয়া হয়েছে", missed: "বাদ পড়েছে", skipped: "এড়িয়ে যাওয়া হয়েছে", pending: "বাকি আছে" },
+    reminderStates: { overdue: "সময় পেরিয়ে গেছে", due_now: "এখন খাওয়ার সময়", upcoming: "পরবর্তী ডোজ" },
     meals: { before_meal: "খাবার আগে", after_meal: "খাবার পর", with_meal: "খাবারের সাথে" },
     slots: { morning: "সকাল", noon: "দুপুর", evening: "বিকাল / সন্ধ্যা", night: "রাত", daily: "প্রতিদিন", as_needed: "প্রয়োজনে" },
   },
@@ -131,12 +146,27 @@ const prescriptionCopy = {
     heading: "Confirmed prescription",
     scheduleHeading: "Daily medicine schedule",
     recordsHeading: "Confirmed prescriptions",
+    adherenceHeading: "Today’s adherence",
+    remindersHeading: "Medicine reminders",
+    refillHeading: "Refill alerts",
+    supplyHeading: "Supply & refill tracking",
     dose: "Prescribed dose",
     timing: "Timing as prescribed",
     missing: "None entered",
     note: "These details are shown exactly as you confirmed them. Never change a medicine or dose without consulting a doctor.",
     scheduleNote: "Built strictly from your confirmed prescriptions.",
     viewSchedule: "View daily medicine schedule",
+    noScheduledDoses: "No timed daily doses scheduled today.",
+    takenAction: "Mark taken",
+    missedAction: "Missed",
+    skippedAction: "Skipped",
+    saveSupply: "Save supply",
+    remainingLabel: "Remaining supply",
+    thresholdLabel: "Alert when <=",
+    unitLabel: "Unit (e.g. tablets, ml)",
+    leftText: "left",
+    doseStates: { taken: "Taken", missed: "Missed", skipped: "Skipped", pending: "Pending" },
+    reminderStates: { overdue: "Overdue", due_now: "Due now", upcoming: "Upcoming" },
     meals: { before_meal: "Before meal", after_meal: "After meal", with_meal: "With meal" },
     slots: { morning: "Morning", noon: "Noon", evening: "Evening", night: "Night", daily: "Once daily", as_needed: "As needed" },
   },
@@ -410,7 +440,7 @@ function displayEntries(records, term = "", parent = content) {
   return count;
 }
 async function medicines() {
-  const data = await SOMOY_API.request(apiPath + "/medicines");
+  let data = await SOMOY_API.request(apiPath + "/medicines");
   const records = confirmed().filter(r => r.kind === "prescription");
   if (!data.prescriptions.length) {
     node("p", "No confirmed prescriptions yet.");
@@ -426,10 +456,80 @@ async function medicines() {
   const select = renderLanguagePicker(section, render);
   const scheduleBox = node("div", undefined, section);
 
+  async function markDose(prescriptionId, label, slot, status, button) {
+    button.disabled = true;
+    try {
+      await SOMOY_API.request(apiPath + "/medicines/dose", {
+        method: "POST",
+        body: JSON.stringify({prescription_id: prescriptionId, label, slot, status, day: data.date}),
+      });
+      data = await SOMOY_API.request(apiPath + "/medicines");
+      notice.textContent = "";
+      render(select.value);
+    } catch (error) {
+      fail(error);
+      button.disabled = false;
+    }
+  }
+
   function render(lang = select.value) {
     const copy = prescriptionCopy[lang];
     scheduleBox.lang = lang;
     scheduleBox.replaceChildren();
+
+    // 1. Today's adherence summary
+    const adhCard = node("article", undefined, scheduleBox);
+    adhCard.className = "adherence-card";
+    node("h2", `${copy.adherenceHeading} (${data.date})`, adhCard);
+    const adh = data.adherence;
+    if (adh.total > 0) {
+      node("p", `${adh.taken} / ${adh.total} · ${adh.rate_percent}%`, adhCard).className = "adherence-score";
+      const bar = node("div", undefined, adhCard);
+      bar.className = "adherence-bar";
+      const fill = node("span", undefined, bar);
+      fill.style.width = `${adh.rate_percent}%`;
+      const counts = node("p", [
+        `${copy.doseStates.taken}: ${adh.taken}`,
+        `${copy.doseStates.pending}: ${adh.pending}`,
+        `${copy.doseStates.missed}: ${adh.missed}`,
+        `${copy.doseStates.skipped}: ${adh.skipped}`,
+      ].join(" · "), adhCard);
+      counts.className = "subtitle";
+    } else {
+      node("p", copy.noScheduledDoses, adhCard);
+    }
+
+    // 2. Refill alerts
+    if (data.refill_alerts?.length) {
+      const alertCard = node("article", undefined, scheduleBox);
+      alertCard.className = "refill-alert-card";
+      node("h2", copy.refillHeading, alertCard);
+      for (const alert of data.refill_alerts) {
+        node("strong", alert.message[lang], alertCard).className = "report-range-alert";
+      }
+    }
+
+    // 3. Active reminders (overdue / due now / upcoming)
+    if (data.reminders?.length) {
+      const remCard = node("article", undefined, scheduleBox);
+      remCard.className = "reminders-card";
+      node("h2", copy.remindersHeading, remCard);
+      for (const rem of data.reminders) {
+        const remRow = node("div", undefined, remCard);
+        remRow.className = "schedule-item reminder-item";
+        const badge = node("span", copy.reminderStates[rem.state] || rem.state, remRow);
+        badge.className = `reminder-pill reminder-${rem.state}`;
+        node("strong", rem.message[lang], remRow);
+        if (rem.state !== "upcoming") {
+          const quickBtn = node("button", copy.takenAction, remRow);
+          quickBtn.type = "button";
+          quickBtn.className = "primary";
+          quickBtn.onclick = () => markDose(rem.prescription_id, rem.label, rem.slot, "taken", quickBtn);
+        }
+      }
+    }
+
+    // 4. Daily schedule grouped by time of day
     node("h2", copy.scheduleHeading, scheduleBox);
     node("p", copy.scheduleNote, scheduleBox);
     for (const group of data.schedule) {
@@ -445,8 +545,74 @@ async function medicines() {
         }
         if (item.duration) parts.push(item.duration);
         node("strong", parts.join(" · "), rowEl);
+
+        const metaParts = [copy.doseStates[item.dose_status] || item.dose_status];
+        if (item.scheduled_time) metaParts.push(item.scheduled_time);
+        if (item.supply) metaParts.push(`${item.supply.remaining_units} ${item.supply.unit_label} ${copy.leftText}`);
+        const statusEl = node("span", metaParts.join(" · "), rowEl);
+        statusEl.className = `dose-status dose-${item.dose_status}`;
+
         if (item.detail) node("p", item.detail, rowEl);
+
+        const actions = node("div", undefined, rowEl);
+        actions.className = "dose-actions";
+        for (const [statusKey, btnLabel] of [
+          ["taken", copy.takenAction],
+          ["missed", copy.missedAction],
+          ["skipped", copy.skippedAction],
+        ]) {
+          const btn = node("button", btnLabel, actions);
+          btn.type = "button";
+          btn.className = item.dose_status === statusKey ? "primary" : "quiet";
+          btn.disabled = item.dose_status === statusKey;
+          btn.onclick = () => markDose(item.prescription_id, item.label, group.slot, statusKey, btn);
+        }
+
         link(`${item.recorded_on} · ${item.filename}`, url("report-view", item.prescription_id), rowEl);
+      }
+    }
+
+    // 5. Supply & refill tracking per confirmed medicine
+    const supplyCard = node("article", undefined, scheduleBox);
+    supplyCard.className = "supply-card";
+    node("h2", copy.supplyHeading, supplyCard);
+    for (const rx of data.prescriptions) {
+      for (const line of rx.lines) {
+        const supplyForm = node("form", undefined, supplyCard);
+        supplyForm.className = "supply-row";
+        node("strong", `${line.label} (${line.value}) · ${rx.recorded_on}`, supplyForm);
+        const grid = node("div", undefined, supplyForm);
+        grid.className = "supply-inputs";
+        const remInput = field(grid, copy.remainingLabel, "number", line.supply?.remaining_units ?? "", true);
+        remInput.min = "0"; remInput.max = "10000";
+        const threshInput = field(grid, copy.thresholdLabel, "number", line.supply?.refill_threshold ?? 5, true);
+        threshInput.min = "0"; threshInput.max = "1000";
+        const unitInput = field(grid, copy.unitLabel, "text", line.supply?.unit_label ?? "doses", true, 40);
+        const saveBtn = node("button", copy.saveSupply, supplyForm);
+        saveBtn.type = "submit";
+        saveBtn.className = "quiet";
+        supplyForm.onsubmit = async event => {
+          event.preventDefault();
+          saveBtn.disabled = true;
+          try {
+            await SOMOY_API.request(apiPath + "/medicines/supply", {
+              method: "POST",
+              body: JSON.stringify({
+                prescription_id: rx.id,
+                label: line.label,
+                remaining_units: Number(remInput.value),
+                refill_threshold: Number(threshInput.value),
+                unit_label: unitInput.value.trim() || "doses",
+              }),
+            });
+            data = await SOMOY_API.request(apiPath + "/medicines");
+            notice.textContent = "";
+            render(select.value);
+          } catch (error) {
+            fail(error);
+            saveBtn.disabled = false;
+          }
+        };
       }
     }
   }
