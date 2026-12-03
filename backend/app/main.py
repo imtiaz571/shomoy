@@ -1,6 +1,6 @@
 import os
 from contextlib import asynccontextmanager
-from typing import Literal
+from typing import Annotated, Literal
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -23,8 +23,17 @@ from .processing.prescription_parser import suggested_prescription_rows
 from .processing.report_parser import suggested_report_rows
 from .safety.confirmation_gate import CONFIRMED, EXTRACTED, PENDING_REVIEW, review_status
 from .safety.range_checker import printed_range_status
-from .services.prescription_service import analyze_prescription_line, build_medicine_schedule
+from .schemas.medicine import DoseLogRequest, SupplyUpdateRequest
+from .services.medicine_service import (
+    build_medicine_dashboard,
+    find_owned_prescription,
+    record_dose_log,
+    upsert_medicine_supply,
+    validate_confirmed_medicine,
+)
+from .services.prescription_service import analyze_prescription_line
 from .services.report_analysis import analyze_line
+from .utils.time_utils import dhaka_today
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 hasher = PasswordHasher()
@@ -41,6 +50,8 @@ async def lifespan(app):
         db.users.create_index("email", unique=True)
         db.profiles.create_index("user_id")
         db.reports.create_index([("user_id", 1), ("profile_id", 1)])
+        db.dose_logs.create_index([("user_id", 1), ("profile_id", 1), ("date", 1)])
+        db.medicine_supplies.create_index([("user_id", 1), ("profile_id", 1)])
         app.state.db = db
         app.state.secret = secret
         yield
@@ -278,12 +289,42 @@ def prescription_analysis(report_id: str, profile=Depends(owned_profile)):
 
 
 @app.get("/api/profiles/{profile_id}/medicines")
-def medicine_schedule(profile=Depends(owned_profile)):
-    records = list(app.state.db.reports.find(
-        {"profile_id": profile["_id"], "user_id": profile["user_id"], "kind": "prescription"},
+def medicine_schedule(profile=Depends(owned_profile), day: Annotated[date | None, Query()] = None):
+    active_date = day.isoformat() if day else dhaka_today()
+    db = app.state.db
+    base_filter = {"profile_id": profile["_id"], "user_id": profile["user_id"]}
+    records = list(db.reports.find(
+        {**base_filter, "kind": "prescription"},
         {"filename": 1, "kind": 1, "review": 1, "status": 1},
     ))
-    return build_medicine_schedule(records)
+    dose_logs = list(db.dose_logs.find({**base_filter, "date": active_date}))
+    supplies = list(db.medicine_supplies.find(base_filter))
+    return build_medicine_dashboard(records, dose_logs, supplies, target_date=active_date)
+
+
+@app.post("/api/profiles/{profile_id}/medicines/dose")
+def log_medicine_dose(payload: DoseLogRequest, profile=Depends(owned_profile)):
+    db = app.state.db
+    record = find_owned_prescription(db, profile, payload.prescription_id)
+    record, line = validate_confirmed_medicine(record, payload.label)
+    active_date = payload.day.isoformat() if payload.day else dhaka_today()
+    return record_dose_log(db, profile, record, line, payload.slot, payload.status, target_date=active_date)
+
+
+@app.post("/api/profiles/{profile_id}/medicines/supply")
+def update_medicine_supply(payload: SupplyUpdateRequest, profile=Depends(owned_profile)):
+    db = app.state.db
+    record = find_owned_prescription(db, profile, payload.prescription_id)
+    record, line = validate_confirmed_medicine(record, payload.label)
+    return upsert_medicine_supply(
+        db,
+        profile,
+        record,
+        line,
+        payload.remaining_units,
+        payload.refill_threshold,
+        payload.unit_label,
+    )
 
 
 @app.post("/api/profiles/{profile_id}/reports/{report_id}/confirm")
