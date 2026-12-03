@@ -69,6 +69,8 @@ Upload a photo or scan of a report. SOMOY extracts test results, organises them,
 ### B. Prescription Reader
 Reads printed or handwritten prescriptions and attempts to identify medicine names, doses, timing, and instructions (e.g. before / after meals). **Users review and correct the extracted information before it is saved.**
 
+To evaluate handwriting on JPEG and PNG photos, run Ollama on the same machine as FastAPI, bind it to loopback, and set `OLLAMA_NO_CLOUD=1` in the Ollama server environment. Pull `qwen3.5:4b` and set `SOMOY_PRESCRIPTION_HANDWRITING_MODEL=qwen3.5:4b` in the backend environment. A host with more memory can also try `qwen3.5:9b`. **Read handwriting** then appears on unconfirmed prescription photos. Suggestions appear alongside the original and the user enters the verified fields manually. PDF and printed-text reading continue through browser OCR. The public server needs its own private model runtime to enable handwriting recognition.
+
 ### C. Smart Medicine Reminder
 Builds a daily medicine schedule from a verified prescription. View medicines, mark doses as taken, receive reminders, track adherence, and get refill alerts.
 
@@ -80,6 +82,8 @@ Answers questions about uploaded and **confirmed** records, explains medical inf
 
 ### F. Health Timeline
 Organises reports and prescriptions by date. Compare results from different dates and view changes in measurements — such as blood glucose over several months — with charts.
+
+Open **Health timeline** and select a family member. Choose a measurement to see its readings and source reports over time. Use the document filter to show only reports or prescriptions. The timeline uses confirmed records and plots readings in their recorded units. For a local PHP preview, run `npm ci` and `npm run prepare:timeline` to prepare the chart asset.
 
 ## How It Works
 
@@ -285,9 +289,15 @@ cp .env.example .env
 uvicorn app.main:app --reload
 ```
 
-From the repository root, serve the PHP frontend with `php -S 127.0.0.1:8080 -t frontend` and open `http://127.0.0.1:8080` to register a caregiver account. On Windows with XAMPP, use `C:\xampp\php\php.exe` if PHP is missing from PATH.
+From the repository root, serve the PHP frontend with `php -S 127.0.0.1:8080 -t frontend api/site.php` and open `http://127.0.0.1:8080` to register a caregiver account. On Windows with XAMPP, use `C:\xampp\php\php.exe` if PHP is missing from PATH.
 
-For local OCR, run `npm ci` and `npm run prepare:ocr` from the repository root. Vercel's build copies the same OCR engine and language files into its public output. The review screen reads JPEG and PNG files and reports scanned as PDFs of up to eight pages. Recognition runs in the browser and saves its text as an unverified draft. Check suggested rows against the original or enter them manually. After confirmation, the report view shows simple Bangla and English descriptions for common tests and compares numbers only against the report's own printed limits. Prescription text assists manual transcription.
+For local OCR, run `npm ci` and `npm run prepare:ocr` from the repository root. Vercel's build copies the same OCR engine and language files into its public output. The review screen reads JPEG and PNG files and scanned PDFs of up to eight pages. Recognition runs in the browser and saves its text as an unverified draft. Check suggested rows against the original or enter them manually. After confirmation, the report view shows simple Bangla and English descriptions for common tests and compares numbers only against the report's own printed limits. Prescription review suggests medicine names, doses or strengths, timing, and meal instructions when recognized, with the OCR text available alongside the original.
+
+Under **Medicines**, select a medicine from a confirmed prescription and enter its schedule dates and exact times in Dhaka time. The dashboard and Medicines page refresh in-app reminders while open. Mark each due dose as taken, missed, or skipped to update the seven-day record. If you enter the number of doses on hand and a refill threshold, a refill alert appears when the recorded balance reaches that threshold.
+
+The free-tier demo delivers reminders in the open dashboard or Medicines page. Background delivery when the site is closed requires separate scheduling and notification infrastructure.
+
+On the household dashboard, add or edit family profiles and optionally record their relationship, date of birth, and gender. To share one profile, have the other person copy their SOMOY account ID from their dashboard. Use **Share** on the profile to grant read-only access to confirmed documents and schedules. The owner can revoke access at any time. Removing a profile revokes its shares and hides its records. The owner can restore it privately from **Removed profiles**.
 
 ### Planned deployment
 
