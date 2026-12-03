@@ -1,8 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "node -e \"require('node:fs').cpSync('frontend/assets', 'public/frontend/assets', { recursive: true })\" && npm run prepare:ocr -- public/frontend/assets/ocr",
+  "buildCommand": "node -e \"require('node:fs').cpSync('frontend/assets', 'public/frontend/assets', { recursive: true })\" && npm run prepare:ocr -- public/frontend/assets/ocr && npm run prepare:timeline -- public/frontend/assets/vendor",
   "outputDirectory": "public",
+  "headers": [
+    { "source": "/assets/images/:path+", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }] }
+  ],
   "functions": {
     "api/site.php": {
       "runtime": "vercel-php@0.9.0",
@@ -13,10 +16,24 @@
     }
   },
   "redirects": [
-    { "source": "/", "destination": "/frontend/index.php", "permanent": false }
+    { "source": "/index.php", "destination": "/", "permanent": true },
+    { "source": "/frontend/index.php", "destination": "/", "permanent": true },
+    { "source": "/frontend/:page(dashboard|timeline|medicines).php", "destination": "/:page", "permanent": true },
+    { "source": "/frontend/profile.php", "destination": "/records", "permanent": true },
+    { "source": "/frontend/upload-report.php", "destination": "/reports/upload", "permanent": true },
+    { "source": "/frontend/upload-prescription.php", "destination": "/prescriptions/upload", "permanent": true },
+    { "source": "/frontend/report-view.php", "destination": "/records/view", "permanent": true },
+    { "source": "/frontend/ai-assistant.php", "destination": "/assistant", "permanent": true }
   ],
   "rewrites": [
-    { "source": "/frontend/:page(index|dashboard|profile|upload-report|upload-prescription|report-view|timeline|medicines|ai-assistant).php", "destination": "/api/site.php?__somoy_page=:page" },
+    { "source": "/", "destination": "/api/site.php?__somoy_page=index" },
+    { "source": "/:page(dashboard|timeline|medicines)", "destination": "/api/site.php?__somoy_page=:page" },
+    { "source": "/records", "destination": "/api/site.php?__somoy_page=profile" },
+    { "source": "/reports/upload", "destination": "/api/site.php?__somoy_page=upload-report" },
+    { "source": "/prescriptions/upload", "destination": "/api/site.php?__somoy_page=upload-prescription" },
+    { "source": "/records/view", "destination": "/api/site.php?__somoy_page=report-view" },
+    { "source": "/assistant", "destination": "/api/site.php?__somoy_page=ai-assistant" },
+    { "source": "/assets/:path+", "destination": "/frontend/assets/:path+" },
     { "source": "/api/:area(auth|profiles)/:path+", "destination": "/api/backend?__somoy_api_path=:area/:path+" }
   ]
 }
