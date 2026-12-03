@@ -2,11 +2,13 @@
   "name": "somoy-web",
   "private": true,
   "scripts": {
-    "prepare:ocr": "node scripts/prepare-ocr.cjs"
+    "prepare:ocr": "node scripts/prepare-ocr.cjs",
+    "prepare:timeline": "node scripts/prepare-timeline.cjs"
   },
   "dependencies": {
     "@tesseract.js-data/ben": "1.0.0",
     "@tesseract.js-data/eng": "1.0.0",
+    "chart.js": "4.6.2",
     "pdfjs-dist": "6.5.438",
     "tesseract.js": "7.0.0"
   }
