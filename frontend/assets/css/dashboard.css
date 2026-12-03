@@ -8,16 +8,25 @@ nav [aria-current] {background: var(--tint); border-color: transparent}
 .workspace main {width: 100%; max-width: 1440px; min-width: 0; padding: var(--gutter); display: flex; flex-direction: column; align-items: stretch; gap: var(--gap)}
 .workspace main > button {align-self: flex-start}
 .household-cover {position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;min-height:clamp(250px,28vw,350px);padding:clamp(26px,5vw,64px);background:#204b36;color:#fff9e3;border-radius:16px}
-.household-cover::after {content:"";position:absolute;z-index:-1;inset:0 0 0 39%;background:linear-gradient(90deg,#204b36,transparent 46%),url("../images/family-care.webp") center 37% / cover}
+.household-cover::after {content:"";position:absolute;z-index:-1;inset:0 0 0 39%;background:linear-gradient(90deg,#204b36,transparent 46%),image-set(url("../images/family-care-720.webp") 1x,url("../images/family-care.webp") 2x) center 37% / cover}
 .household-cover h1 {text-align:left;text-wrap:initial;font-size:clamp(40px,5vw,74px)}
 .household-cover p {margin-top:16px;color:#f1f5e1;max-width:22em}
 .directory-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:8px}
 #members {list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:var(--gap)}
 #members li {min-width:0;grid-template-rows:auto 1fr auto}
 .member-initials {display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--tint);color:var(--green);font:600 20px var(--display)}
-.member-summary {font-size:14px;color:var(--muted)}
-.member-summary:empty {display:none}
-.member-actions {display:flex;flex-wrap:wrap;gap:8px}
+.member-medicine-progress {color:var(--muted);font-size:14px}
+#members .member-medicine-link {display:inline-flex;align-items:center;min-height:44px}
+#dashboard-reminders {color:var(--error);font-weight:700}
+#dashboard-reminders:empty {display:none}
+.profile-actions {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.profile-actions .quiet {padding-inline:12px}
+.profile-label {color:var(--muted);font-size:14px}
+#account-sharing > summary,#archived > summary {cursor:pointer;min-height:44px;align-content:center}
+#viewers,#archived-members {display:grid;gap:8px;padding-inline-start:20px}
+#viewers span {overflow-wrap:anywhere;min-width:0}
+#share-dialog h3 {margin-top:16px}
+#account-feedback:empty,#archive-feedback:empty,#share-feedback:empty,#remove-feedback:empty {display:none}
 #status:empty,#save-error:empty,#notice:empty {display: none}
 #status:not(:empty) {padding: var(--inset); background: var(--paper); border: 1px solid var(--line); border-radius: 12px}
 dialog {color: var(--ink); background: var(--paper); width: min(460px,calc(100% - 32px)); max-height: 90dvh; padding: var(--inset); border: 1px solid var(--line); border-radius: 12px}
@@ -40,7 +49,7 @@ dialog form {display: grid; gap: 12px}
 }
 @media(max-width: 600px) {
   .household-cover {min-height:215px}
-  .household-cover::after {inset-inline-start:32%;background-image:linear-gradient(90deg,#204b36,#204b3680 48%,transparent),url("../images/family-care.webp")}
+  .household-cover::after {inset-inline-start:32%;background-image:linear-gradient(90deg,#204b36,#204b3680 48%,transparent),image-set(url("../images/family-care-360.webp") 1x,url("../images/family-care-720.webp") 2x)}
   .household-cover p {max-width:15em;font-size:14px}
   #members a {width: 100%}
   .actions > button {flex: 1}
