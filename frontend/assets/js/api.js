@@ -1,3 +1,11 @@
+const somoyPageUrl = (() => {
+  const paths = JSON.parse(document.querySelector("#somoy-page-paths").textContent);
+  return (page, params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return query ? `${paths[page]}?${query}` : paths[page];
+  };
+})();
+
 /**
  * SOMOY API Fetch Wrapper
  * Centralizes base URL, JWT Authorization header, and JSON error handling.
