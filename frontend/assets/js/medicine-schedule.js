@@ -4,6 +4,11 @@ function medicineSchedule() {
   const reminder = node("p", "", content);
   reminder.setAttribute("role", "status");
   reminder.className = "medicine-reminder";
+  const notificationButton = node("button", "Enable browser notifications", content);
+  notificationButton.type = "button";
+  notificationButton.className = "quiet";
+  const notificationStatus = node("p", "", content);
+  notificationStatus.setAttribute("role", "status");
   const stats = node("p");
   const dateInput = field(content, "Schedule date (Dhaka time)", "date", "", true);
   const daily = node("section");
@@ -13,6 +18,82 @@ function medicineSchedule() {
   let requestId = 0;
   let foregroundRefresh = false;
   let noticeText = "";
+
+  function updateNotificationControl() {
+    if (!("Notification" in window)) {
+      notificationButton.hidden = true;
+      notificationStatus.textContent = "Browser notifications are not supported here.";
+      return;
+    }
+    if (Notification.permission === "granted") {
+      notificationButton.hidden = true;
+      notificationStatus.textContent = "Browser reminders are enabled on this device. Keep this page open to receive them.";
+    } else if (Notification.permission === "denied") {
+      notificationButton.hidden = true;
+      notificationStatus.textContent = "Browser reminders are blocked. Allow notifications for SOMOY in your browser settings.";
+    } else {
+      notificationButton.hidden = false;
+      notificationStatus.textContent = "Enable browser notifications to get dose reminders while this page is open.";
+    }
+  }
+
+  function notifyDueDoses(data) {
+    if (!("Notification" in window) || Notification.permission !== "granted" || data.on !== data.today) return;
+
+    const storageKey = `somoy_notified_doses_${profile.id}`;
+    let notified = new Set();
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+      if (saved?.date === data.today && Array.isArray(saved.doses)) notified = new Set(saved.doses);
+    } catch (error) {
+      notificationStatus.textContent = "Could not load browser reminder history. Reminders may repeat after a reload.";
+    }
+
+    let changed = false;
+    for (const plan of data.plans) {
+      for (const dose of plan.doses) {
+        const key = `${plan.id}:${data.today}:${dose.at}`;
+        if (dose.status !== "due" || notified.has(key)) continue;
+        try {
+          const alert = new Notification("SOMOY medicine reminder", {
+            body: "A scheduled dose is due. Open SOMOY to view details.",
+            tag: `somoy-dose-${key}`,
+          });
+          alert.onclick = () => {
+            window.focus();
+            alert.close();
+          };
+          notified.add(key);
+          changed = true;
+        } catch (error) {
+          notificationStatus.textContent = "Could not show a browser reminder. Check this site's notification permission.";
+          return;
+        }
+      }
+    }
+    if (changed) {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify({date: data.today, doses: [...notified]}));
+      } catch (error) {
+        notificationStatus.textContent = "Browser reminder history could not be saved. Reminders may repeat after a reload.";
+      }
+    }
+  }
+
+  notificationButton.onclick = async () => {
+    notificationButton.disabled = true;
+    try {
+      await Notification.requestPermission();
+      updateNotificationControl();
+      if (Notification.permission === "granted") await refresh();
+    } catch (error) {
+      notificationStatus.textContent = "Could not enable browser reminders. Check your browser settings and try again.";
+    } finally {
+      notificationButton.disabled = false;
+      updateNotificationControl();
+    }
+  };
+  updateNotificationControl();
 
   async function change(path, body, button) {
     button.disabled = true;
@@ -159,6 +240,7 @@ function medicineSchedule() {
     const due = data.today_due;
     const newNotice = due ? `Medicine reminder · ${due} ${due === 1 ? "dose" : "doses"} due today` : "";
     if (newNotice !== noticeText) { reminder.textContent = newNotice; noticeText = newNotice; }
+    notifyDueDoses(data);
     const {taken, due: expected, missed, skipped} = data.adherence;
     const progress = `Last 7 days · ${taken} of ${expected} due doses marked taken · ${missed} missed · ${skipped} skipped`;
     if (stats.textContent !== progress) stats.textContent = progress;
@@ -170,8 +252,10 @@ function medicineSchedule() {
   }
 
   dateInput.onchange = () => { selectedDay = dateInput.value; refresh().catch(fail); };
-  node("p", canEdit ? "Keep this page or the household dashboard open for in-app reminders." : "Read-only view of this profile’s medication schedule.");
-  function checkReminders() { if (!document.hidden) refresh(true).catch(fail); }
+  node("p", canEdit ? "Keep this page open to receive in-app and optional browser reminders for this family member." : "Read-only view of this profile’s medication schedule.");
+  function checkReminders() {
+    if (!document.hidden || ("Notification" in window && Notification.permission === "granted")) refresh(true).catch(fail);
+  }
   setInterval(checkReminders, 30000);
   document.addEventListener("visibilitychange", checkReminders);
   return refresh();
