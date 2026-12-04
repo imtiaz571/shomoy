@@ -656,7 +656,7 @@ def update_plan(query, update):
 
 
 @app.post("/api/profiles/{profile_id}/medicine-schedule/{plan_id}/dose")
-def log_medicine_dose(plan_id: str, data: DoseLog, profile=Depends(owned_profile)):
+def log_scheduled_dose(plan_id: str, data: DoseLog, profile=Depends(owned_profile)):
     query, plan = owned_medicine_plan(plan_id, profile)
     now = clock_now()
     if not any(dose["at"] == data.at and dose["status"] != "upcoming" for dose in slots(plan, data.on, now)):
@@ -665,7 +665,7 @@ def log_medicine_dose(plan_id: str, data: DoseLog, profile=Depends(owned_profile
 
 
 @app.post("/api/profiles/{profile_id}/medicine-schedule/{plan_id}/supply")
-def update_medicine_supply(plan_id: str, data: Supply, profile=Depends(owned_profile)):
+def update_scheduled_supply(plan_id: str, data: Supply, profile=Depends(owned_profile)):
     query, plan = owned_medicine_plan(plan_id, profile)
     if not plan["enabled"] or plan["ends_on"] < clock_now().date().isoformat():
         raise HTTPException(409, "Only an active schedule can track a refill.")
