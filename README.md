@@ -72,7 +72,7 @@ Reads printed or handwritten prescriptions and attempts to identify medicine nam
 To evaluate handwriting on JPEG and PNG photos, run Ollama on the same machine as FastAPI, bind it to loopback, and set `OLLAMA_NO_CLOUD=1` in the Ollama server environment. Pull `qwen3.5:4b` and set `SOMOY_PRESCRIPTION_HANDWRITING_MODEL=qwen3.5:4b` in the backend environment. A host with more memory can also try `qwen3.5:9b`. **Read handwriting** then appears on unconfirmed prescription photos. Suggestions appear alongside the original and the user enters the verified fields manually. PDF and printed-text reading continue through browser OCR. The public server needs its own private model runtime to enable handwriting recognition.
 
 ### C. Smart Medicine Reminder
-Builds a daily medicine schedule from a verified prescription. View medicines, mark doses as taken, receive reminders, track adherence, and get refill alerts.
+Builds a daily medicine schedule from a verified prescription. View medicines, mark doses as taken, track adherence, and get refill alerts. Optional browser notifications alert you when scheduled doses are due while the selected family member’s Medicines page remains open; permission is requested only after you choose to enable them.
 
 ### D. Family Healthcare Management
 Create profiles for family members and manage their healthcare information in a shared account, with access permissions so each person only sees what they are allowed to see.
