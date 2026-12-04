@@ -1,6 +1,9 @@
 import re
 
 
+BANGLA_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+
+
 DOSE = re.compile(
     r"(?<!\S)\d+(?:[./]\d+)?\s*(?:mcg|[µμ]g|mg|g|ml|iu|units?|tablets?|tabs?|capsules?|caps?|drops?|"
     r"মি\.?গ্রা\.?|মিলিগ্রাম|মিলি|ট্যাবলেট|ক্যাপসুল|ফোঁটা)(?!\w)", re.IGNORECASE,
