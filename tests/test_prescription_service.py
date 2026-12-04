@@ -85,7 +85,7 @@ class PrescriptionServiceTests(unittest.TestCase):
         with patch.object(app.state, "db", MagicMock(reports=reports), create=True):
             draft = save_extraction(str(report_id), payload, profile)
         self.assertEqual(draft["lines"], [
-            {"label": "Tab. Napa", "value": "500 mg", "detail": "1+0+1, After meal"},
+            {"label": "Tab. Napa", "value": "500 mg", "detail": "1+0+1", "meal_instruction": "After meal"},
         ])
 
     def test_prescription_endpoint_blocks_unconfirmed_and_non_prescriptions(self):
