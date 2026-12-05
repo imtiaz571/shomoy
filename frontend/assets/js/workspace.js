@@ -102,6 +102,67 @@ async function originalDocument(recordId) {
   return new Blob(parts, {type: parts[0].type});
 }
 
+function handwritingCrop(recordId, source) {
+  const details = node("details", undefined, source);
+  node("summary", "Select the medicine area", details);
+  node("p", "Move the four edges to frame all medicine names, doses and instructions.", details);
+  const frame = node("div", undefined, details);
+  frame.className = "handwriting-crop";
+  frame.hidden = true;
+  const image = node("img", undefined, frame);
+  image.alt = "Original prescription with selected reading area";
+  const outline = node("div", undefined, frame);
+  outline.setAttribute("aria-hidden", "true");
+  const controls = node("div", undefined, details);
+  controls.hidden = true;
+  const edges = {};
+  for (const [edge, label, initial] of [["left", "Left edge", 0], ["top", "Top edge", 0],
+    ["right", "Right edge", 100], ["bottom", "Bottom edge", 100]]) {
+    const slider = field(controls, label, "range", initial, false);
+    slider.value = initial;
+    edges[edge] = slider;
+    slider.addEventListener("input", updateOutline);
+  }
+  function selection() {
+    return Object.fromEntries(Object.entries(edges).map(([edge, slider]) => [edge, slider.valueAsNumber]));
+  }
+  function updateOutline() {
+    const {left, top, right, bottom} = selection();
+    edges.left.max = right - 10;
+    edges.top.max = bottom - 10;
+    edges.right.min = left + 10;
+    edges.bottom.min = top + 10;
+    outline.style.inset = `${top}% ${100 - right}% ${100 - bottom}% ${left}%`;
+  }
+  updateOutline();
+  const status = node("p", "", details);
+  status.setAttribute("role", "status");
+  let loading = false;
+  details.ontoggle = async () => {
+    if (!details.open || loading || !frame.hidden) return;
+    loading = true;
+    status.textContent = "Loading photo…";
+    let address;
+    try {
+      address = URL.createObjectURL(await originalDocument(recordId));
+      image.src = address;
+      await image.decode();
+      frame.hidden = controls.hidden = false;
+      status.textContent = "";
+    } catch {
+      status.textContent = "Could not open the photo. Close and reopen this section to try again.";
+    } finally {
+      if (address) URL.revokeObjectURL(address);
+      loading = false;
+    }
+  };
+  return () => {
+    if (!details.open) return null;
+    if (frame.hidden) throw new Error("Wait for the photo, or close the selection to read the full image.");
+    return selection();
+  };
+}
+
 const analysisCopy = {
   bn: {
     heading: "যাচাই করা ফল", result: "ফল", range: "রিপোর্টে দেওয়া সীমা", missing: "লেখা হয়নি",
@@ -232,6 +293,7 @@ async function review() {
     const remove = node("button","Remove row",group);
     remove.type = "button"; remove.className = "quiet";
     remove.onclick = () => { group.remove(); resetReview(); };
+    return group;
   }
   const initialRows = initialDraft?.method === "handwriting" ? [] : initialDraft?.lines;
   (record.review?.lines || initialRows || []).forEach(addLine);
@@ -247,11 +309,33 @@ async function review() {
       details.open = true;
       if (draft.method === "handwriting") {
         node("summary", "Unverified handwriting suggestions", details);
-        node("p", "Check every medicine name, dose and instruction against the original. Fill in any missing details you can verify.", details);
+        node("p", "Compare each suggestion with the original. Copy a suggestion into the review form to check and edit its details.", details);
         const list = node("ul", undefined, details);
         for (const line of draft.lines) {
-          node("li", [line.label || "Medicine name unclear", line.value || "Dose or strength unclear",
-            line.detail, line.meal_instruction].filter(Boolean).join(" · "), list);
+          const item = node("li", undefined, list);
+          node("p", [line.label || "Medicine name unclear", line.value || "Dose or strength unclear",
+            line.detail, line.meal_instruction].filter(Boolean).join(" · "), item);
+          if (line.name_uncertain) node("p", "Name uncertain. Check the spelling on the original.", item);
+          const use = node("button", "Copy to review", item);
+          use.type = "button";
+          use.className = "quiet";
+          if (line.label) use.setAttribute("aria-label", `Copy ${line.label} to review`);
+          use.onclick = () => {
+            const empty = [...lines.children].find(group =>
+              [...group.querySelectorAll("input")].every(input => !input.value.trim()));
+            if (empty) empty.remove();
+            const row = addLine(line);
+            resetReview();
+            use.disabled = true;
+            use.textContent = "Copied to review";
+            const required = [...row.querySelectorAll("input[required]")];
+            (required.find(input => !input.value.trim()) || required[0]).focus();
+          };
+        }
+        if (draft.text) {
+          const transcription = node("details", undefined, details);
+          node("summary", "View unverified transcription", transcription);
+          node("p", draft.text, transcription).className = "ocr-draft-text";
         }
         return;
       }
@@ -271,6 +355,10 @@ async function review() {
     }
     if (initialDraft) showDraft(initialDraft);
     if (record.handwriting_available) {
+      const getCrop = handwritingCrop(record.id, source);
+      if (record.handwriting_provider) {
+        node("p", `Read handwriting sends the selected medicine area to ${record.handwriting_provider}. With no selection, it sends the full photo.`, source);
+      }
       const handwriting = node("button", "Read handwriting", source);
       handwriting.type = "button";
       handwriting.className = "quiet";
@@ -279,20 +367,31 @@ async function review() {
         extracting = handwriting.disabled = true;
         notice.textContent = "Reading handwriting. The first scan can take a few minutes…";
         try {
-          const draft = await SOMOY_API.request(recordPath + "/extract-handwriting", {method: "POST"});
+          const crop = getCrop();
+          const draft = await SOMOY_API.request(recordPath + "/extract-handwriting", {
+            method: "POST", body: crop ? JSON.stringify(crop) : undefined,
+          });
           if (!draft.lines.length) {
-            notice.textContent = "The model found no readable medicine rows. Try a clearer photo or enter the details manually.";
+            if (draft.text) {
+              showDraft(draft);
+              notice.textContent = "Text was found. Check it against the original and enter the medicine details you can verify.";
+              return;
+            }
+            notice.textContent = "No medicine rows were readable. Try a closer photo of the medicine section in even light, or enter the details manually.";
             return;
           }
           showDraft(draft);
-          notice.textContent = "Handwriting suggestions are ready. Enter only the details you can check against the original.";
+          notice.textContent = "Handwriting suggestions are ready. Compare them with the original before copying them to review.";
         } catch (error) { fail(error); }
         finally { extracting = handwriting.disabled = false; }
       };
+    } else if (prescription) {
+      node("p", "Handwriting recognition requires a JPEG or PNG photo and a handwriting reader enabled on this server.", source);
     }
     const pdf = record.content_type === "application/pdf";
     if (pdf || ["image/jpeg", "image/png"].includes(record.content_type)) {
-      const extract = node("button", pdf ? "Read text from PDF" : "Read text from image", source);
+      const extractLabel = prescription ? "Read printed text" : pdf ? "Read text from PDF" : "Read text from image";
+      const extract = node("button", extractLabel, source);
       extract.type = "button";
       extract.className = "quiet";
       extract.onclick = async () => {
