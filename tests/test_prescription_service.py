@@ -88,6 +88,13 @@ class PrescriptionServiceTests(unittest.TestCase):
             {"label": "Tab. Napa", "value": "500 mg", "detail": "1+0+1", "meal_instruction": "After meal"},
         ])
 
+    def test_analyzes_separate_confirmed_meal_instruction(self):
+        analyzed = analyze_prescription_line({
+            "label": "Example", "value": "20 mg", "detail": "১+০+১", "meal_instruction": "খাবারের পরে",
+        })
+        self.assertEqual(analyzed["slots"], ["morning", "night"])
+        self.assertEqual(analyzed["meal_instruction"], "after_meal")
+
     def test_prescription_endpoint_blocks_unconfirmed_and_non_prescriptions(self):
         profile = {"_id": ObjectId(), "user_id": "owner"}
         reports = MagicMock()
