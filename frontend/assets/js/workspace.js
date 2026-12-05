@@ -293,6 +293,7 @@ async function review() {
     const remove = node("button","Remove row",group);
     remove.type = "button"; remove.className = "quiet";
     remove.onclick = () => { group.remove(); resetReview(); };
+    return group;
   }
   const initialRows = initialDraft?.method === "handwriting" ? [] : initialDraft?.lines;
   (record.review?.lines || initialRows || []).forEach(addLine);
@@ -308,11 +309,27 @@ async function review() {
       details.open = true;
       if (draft.method === "handwriting") {
         node("summary", "Unverified handwriting suggestions", details);
-        node("p", "Check every medicine name, dose and instruction against the original. Fill in any missing details you can verify.", details);
+        node("p", "Compare each suggestion with the original. Copy a suggestion into the review form to check and edit its details.", details);
         const list = node("ul", undefined, details);
         for (const line of draft.lines) {
-          node("li", [line.label || "Medicine name unclear", line.value || "Dose or strength unclear",
-            line.detail, line.meal_instruction].filter(Boolean).join(" · "), list);
+          const item = node("li", undefined, list);
+          node("p", [line.label || "Medicine name unclear", line.value || "Dose or strength unclear",
+            line.detail, line.meal_instruction].filter(Boolean).join(" · "), item);
+          const use = node("button", "Copy to review", item);
+          use.type = "button";
+          use.className = "quiet";
+          if (line.label) use.setAttribute("aria-label", `Copy ${line.label} to review`);
+          use.onclick = () => {
+            const empty = [...lines.children].find(group =>
+              [...group.querySelectorAll("input")].every(input => !input.value.trim()));
+            if (empty) empty.remove();
+            const row = addLine(line);
+            resetReview();
+            use.disabled = true;
+            use.textContent = "Copied to review";
+            const required = [...row.querySelectorAll("input[required]")];
+            (required.find(input => !input.value.trim()) || required[0]).focus();
+          };
         }
         if (draft.text) {
           const transcription = node("details", undefined, details);
@@ -363,7 +380,7 @@ async function review() {
             return;
           }
           showDraft(draft);
-          notice.textContent = "Handwriting suggestions are ready. Enter only the details you can check against the original.";
+          notice.textContent = "Handwriting suggestions are ready. Compare them with the original before copying them to review.";
         } catch (error) { fail(error); }
         finally { extracting = handwriting.disabled = false; }
       };
