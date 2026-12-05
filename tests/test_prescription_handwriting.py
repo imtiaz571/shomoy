@@ -8,10 +8,12 @@ from bson import ObjectId
 from fastapi import HTTPException
 from PIL import Image
 from pydantic import ValidationError
+from pymongo.errors import DuplicateKeyError
 
 from backend.app.main import app, extract_handwriting
 from backend.app.processing.prescription_handwriting import (
-    CHANDRA_MODEL, HandwritingCrop, HandwritingUnavailable, InvalidHandwritingImage, handwriting_model, prepare_prescription_photo,
+    CHANDRA_MODEL, GOOGLE_VISION, HandwritingCrop, HandwritingUnavailable, InvalidHandwritingImage,
+    handwriting_model, prepare_prescription_photo,
     read_prescription_image,
 )
 
@@ -26,6 +28,50 @@ def prescription_photo() -> bytes:
 
 
 class PrescriptionHandwritingTests(unittest.TestCase):
+    def test_google_vision_reads_one_document_and_keeps_key_out_of_url(self):
+        config = {"SOMOY_PRESCRIPTION_HANDWRITING_MODEL": GOOGLE_VISION,
+                  "SOMOY_GOOGLE_VISION_API_KEY": "fixture-key"}
+        output = {"responses": [{"fullTextAnnotation": {"text": "Tab. Example 20 mg\n১+০+১ খাবারের পরে"}}]}
+        with (patch.dict("os.environ", config, clear=True),
+              patch("backend.app.processing.prescription_handwriting.GOOGLE_VISION_OPENER.open",
+                    return_value=BytesIO(json.dumps(output).encode())) as send):
+            self.assertEqual(handwriting_model(), GOOGLE_VISION)
+            draft = read_prescription_image(prescription_photo(), GOOGLE_VISION,
+                                            HandwritingCrop(left=50, top=0, right=100, bottom=75))
+        request = send.call_args.args[0]
+        self.assertTrue(request.full_url.startswith("https://vision.googleapis.com/v1/images:annotate?fields="))
+        self.assertNotIn("fixture-key", request.full_url)
+        self.assertEqual(request.get_header("X-goog-api-key"), "fixture-key")
+        payload = json.loads(request.data)["requests"]
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(payload[0]["features"], [{"type": "DOCUMENT_TEXT_DETECTION"}])
+        with Image.open(BytesIO(base64.b64decode(payload[0]["image"]["content"]))) as sent_image:
+            self.assertEqual((sent_image.format, sent_image.size), ("JPEG", (15, 45)))
+        self.assertEqual(draft["lines"], [{"label": "Tab. Example", "value": "20 mg",
+                                          "detail": "১+০+১", "meal_instruction": "খাবারের পরে"}])
+
+    def test_google_vision_rejects_per_image_api_errors(self):
+        with (patch.dict("os.environ", {"SOMOY_GOOGLE_VISION_API_KEY": "fixture-key"}, clear=True),
+              patch("backend.app.processing.prescription_handwriting.GOOGLE_VISION_OPENER.open",
+                    return_value=BytesIO(b'{"responses":[{"error":{"code":8}}]}')),
+              self.assertRaises(HandwritingUnavailable)):
+            read_prescription_image(prescription_photo(), GOOGLE_VISION)
+
+    def test_google_vision_quota_blocks_outbound_read(self):
+        reports = MagicMock()
+        reports.find_one.side_effect = [{"content_type": "image/png"}, {"content": b"fictional"}]
+        usage = MagicMock()
+        usage.update_one.side_effect = [DuplicateKeyError("day exists"), MagicMock(matched_count=0, upserted_id=None)]
+        profile = {"_id": ObjectId(), "user_id": "owner"}
+        with (patch.dict("os.environ", {"VERCEL_ENV": "production"}, clear=True),
+              patch.object(app.state, "db", MagicMock(reports=reports, ocr_usage=usage), create=True),
+              patch("backend.app.main.handwriting_model", return_value=GOOGLE_VISION),
+              patch("backend.app.main.read_prescription_image") as infer,
+              self.assertRaises(HTTPException) as error):
+            extract_handwriting(str(ObjectId()), profile)
+        self.assertEqual(error.exception.status_code, 429)
+        self.assertEqual(usage.update_one.call_args.args[0]["count"], {"$lt": 25})
+        infer.assert_not_called()
     def test_only_local_models_can_be_enabled(self):
         with patch.dict("os.environ", {"SOMOY_PRESCRIPTION_HANDWRITING_MODEL": "qwen3.5:4b-cloud"}):
             self.assertIsNone(handwriting_model())

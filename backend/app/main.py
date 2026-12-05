@@ -22,7 +22,7 @@ from pymongo.errors import DuplicateKeyError
 
 from .processing.prescription_parser import suggested_prescription_rows
 from .processing.prescription_handwriting import (
-    IMAGE_TYPES, HandwritingCrop, HandwritingUnavailable, InvalidHandwritingImage, handwriting_model,
+    GOOGLE_VISION, IMAGE_TYPES, HandwritingCrop, HandwritingUnavailable, InvalidHandwritingImage, handwriting_model,
     read_prescription_image,
 )
 from .processing.report_parser import suggested_report_rows
@@ -310,15 +310,16 @@ def profile_details(profile=Depends(visible_profile), record_id: str | None = No
                 {**line, "range_status": printed_range_status(line["value"], line.get("detail", ""))}
                 for line in review["lines"]
             ]}
+        handwriting = handwriting_model() if (
+            record_id is not None and profile.get("access") == "owner"
+            and kind == "prescription" and status != CONFIRMED and record.get("content_type") in IMAGE_TYPES
+        ) else None
         reports.append({
             "id": str(record["_id"]), "filename": record["filename"],
             "kind": kind, "status": status, "review": review,
             "content_type": record.get("content_type"),
-            "handwriting_available": bool(
-                record_id is not None and profile.get("access") == "owner"
-                and kind == "prescription" and status != CONFIRMED
-                and record.get("content_type") in IMAGE_TYPES and handwriting_model()
-            ),
+            "handwriting_available": bool(handwriting),
+            "handwriting_provider": "Google Cloud Vision" if handwriting == GOOGLE_VISION else None,
         })
     data = member_view(profile, profile["user_id"])
     return {**data, "access": profile.get("access", "owner"), "reports": reports}
@@ -428,6 +429,21 @@ def save_extraction(report_id: str, data: ExtractedText, profile=Depends(owned_p
     return draft
 
 
+def reserve_google_vision_request():
+    limit = 25 if os.getenv("VERCEL_ENV") == "production" else 5
+    day = datetime.now(timezone.utc).date().isoformat()
+    usage = app.state.db.ocr_usage
+    scope = {"_id": f"google-vision:{day}", "count": {"$lt": limit}}
+    increment = {"$inc": {"count": 1}}
+    try:
+        result = usage.update_one(scope, increment, upsert=True)
+    except DuplicateKeyError:
+        # A competing request created the day, or its quota has already been used.
+        result = usage.update_one(scope, increment)
+    if not result.matched_count and result.upserted_id is None:
+        raise HTTPException(429, "Today's handwriting limit has been reached. Try again tomorrow or enter the details manually.")
+
+
 @app.post("/api/profiles/{profile_id}/reports/{report_id}/extract-handwriting")
 def extract_handwriting(report_id: str, profile=Depends(owned_profile), crop: HandwritingCrop | None = None):
     reports = app.state.db.reports
@@ -453,12 +469,14 @@ def extract_handwriting(report_id: str, profile=Depends(owned_profile), crop: Ha
     image = source.get("content")
     if not isinstance(image, bytes) or not image or len(image) > DOCUMENT_BLOCK_BYTES:
         raise HTTPException(415, "Use a JPEG or PNG photo up to 4 MB to read handwriting.")
+    if model == GOOGLE_VISION:
+        reserve_google_vision_request()
     try:
         draft = read_prescription_image(image, model, crop)
     except InvalidHandwritingImage:
         raise HTTPException(422, "Use a clear JPEG or PNG photo under 24 megapixels.") from None
     except HandwritingUnavailable:
-        raise HTTPException(503, "The handwriting reader could not finish. Check that the model server is running or enter the details manually.") from None
+        raise HTTPException(503, "The handwriting reader could not finish. Try again later or enter the details manually.") from None
     if draft["lines"]:
         extraction = {"method": draft["method"], "lines": draft["lines"]}
         result = reports.update_one(scope, {"$set": {"status": EXTRACTED, "extraction": extraction}})

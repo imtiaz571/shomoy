@@ -338,6 +338,9 @@ async function review() {
     if (initialDraft) showDraft(initialDraft);
     if (record.handwriting_available) {
       const getCrop = handwritingCrop(record.id, source);
+      if (record.handwriting_provider === "Google Cloud Vision") {
+        node("p", "Read handwriting sends the selected medicine area to Google Cloud Vision. With no selection, it sends the full photo.", source);
+      }
       const handwriting = node("button", "Read handwriting", source);
       handwriting.type = "button";
       handwriting.className = "quiet";

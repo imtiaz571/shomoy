@@ -4,7 +4,7 @@ import os
 from html.parser import HTMLParser
 from io import BytesIO
 from urllib.error import URLError
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from PIL import Image, ImageOps
@@ -15,7 +15,8 @@ from .prescription_parser import suggested_prescription_rows
 
 IMAGE_TYPES = frozenset({"image/jpeg", "image/png"})
 CHANDRA_MODEL = "datalab-to/chandra-ocr-2"
-MODELS = frozenset({CHANDRA_MODEL, "qwen3.5:4b", "qwen3.5:9b"})
+GOOGLE_VISION = "google-cloud-vision"
+MODELS = frozenset({CHANDRA_MODEL, GOOGLE_VISION, "qwen3.5:4b", "qwen3.5:9b"})
 MAX_RESPONSE_BYTES = 64 * 1024
 MAX_PHOTO_PIXELS = 24_000_000
 MODEL_PHOTO_SIZE = (2048, 2048)
@@ -64,6 +65,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 LOCAL_OLLAMA = build_opener(ProxyHandler({}), NoRedirect())
 LOCAL_CHANDRA = build_opener(ProxyHandler({}), NoRedirect())
+GOOGLE_VISION_OPENER = build_opener(ProxyHandler({}), NoRedirect())
 
 
 class ChandraText(HTMLParser):
@@ -97,6 +99,8 @@ def handwriting_model():
     model = os.getenv("SOMOY_PRESCRIPTION_HANDWRITING_MODEL", "").strip()
     if model not in MODELS:
         return None
+    if model == GOOGLE_VISION:
+        return model if os.getenv("SOMOY_GOOGLE_VISION_API_KEY", "").strip() else None
     if model == CHANDRA_MODEL:
         try:
             chandra_connection()
@@ -127,7 +131,7 @@ def chandra_connection() -> tuple[str, str, dict[str, str]]:
     return base, "chandra", headers
 
 
-def prepare_prescription_photo(image: bytes, crop: HandwritingCrop | None = None) -> bytes:
+def prepare_prescription_photo(image: bytes, crop: HandwritingCrop | None = None, *, jpeg: bool = False) -> bytes:
     """Normalize phone photos for inference while preserving the stored original."""
     try:
         with Image.open(BytesIO(image), formats=("JPEG", "PNG")) as photo:
@@ -144,14 +148,19 @@ def prepare_prescription_photo(image: bytes, crop: HandwritingCrop | None = None
             background.paste(upright, mask=upright.getchannel("A"))
             readable = ImageOps.autocontrast(background, preserve_tone=True)
             output = BytesIO()
-            readable.save(output, format="PNG")
+            if jpeg:
+                readable.save(output, format="JPEG", quality=94, subsampling=0)
+            else:
+                readable.save(output, format="PNG")
             return output.getvalue()
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
         raise InvalidHandwritingImage from exc
 
 
 def read_prescription_image(image, model, crop: HandwritingCrop | None = None):
-    image = prepare_prescription_photo(image, crop)
+    image = prepare_prescription_photo(image, crop, jpeg=model == GOOGLE_VISION)
+    if model == GOOGLE_VISION:
+        return read_with_google_vision(image)
     if model == CHANDRA_MODEL:
         return read_with_chandra(image)
     schema = HandwritingReading.model_json_schema()
@@ -189,8 +198,8 @@ def read_prescription_image(image, model, crop: HandwritingCrop | None = None):
     return {"method": "handwriting", "lines": lines}
 
 
-def read_model_response(opener, request):
-    with opener.open(request, timeout=180) as response:
+def read_model_response(opener, request, *, timeout=180):
+    with opener.open(request, timeout=timeout) as response:
         body = response.read(MAX_RESPONSE_BYTES + 1)
     if len(body) > MAX_RESPONSE_BYTES:
         raise ValueError("Oversized model output")
@@ -223,4 +232,25 @@ def read_with_chandra(image):
     except (URLError, OSError, ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
         raise HandwritingUnavailable from exc
     text = "\n".join(line.strip() for line in "".join(parser.parts).splitlines()).strip()
+    return {"method": "handwriting", "lines": suggested_prescription_rows(text)[:25], "text": text}
+
+
+def read_with_google_vision(image):
+    key = os.getenv("SOMOY_GOOGLE_VISION_API_KEY", "").strip()
+    if not key:
+        raise HandwritingUnavailable
+    fields = urlencode({"fields": "responses(fullTextAnnotation(text),error(code))"})
+    request = Request(f"https://vision.googleapis.com/v1/images:annotate?{fields}", data=json.dumps({
+        "requests": [{
+            "image": {"content": base64.b64encode(image).decode("ascii")},
+            "features": [{"type": "DOCUMENT_TEXT_DETECTION"}],
+        }],
+    }).encode(), headers={"Content-Type": "application/json", "x-goog-api-key": key})
+    try:
+        result = read_model_response(GOOGLE_VISION_OPENER, request, timeout=30)["responses"][0]
+        if result.get("error"):
+            raise ValueError("OCR failed")
+        text = result.get("fullTextAnnotation", {}).get("text", "").strip()
+    except (URLError, OSError, ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
+        raise HandwritingUnavailable from exc
     return {"method": "handwriting", "lines": suggested_prescription_rows(text)[:25], "text": text}
