@@ -80,7 +80,7 @@ Set `SOMOY_PRESCRIPTION_HANDWRITING_MODEL=datalab-to/chandra-ocr-2` in `backend/
 On an unconfirmed JPEG or PNG prescription, open **Select the medicine area** and frame the handwritten rows with their instructions, then choose **Read handwriting**. Check suggestions against the original before confirming. Chandra also shows its transcription for the current review. Printed text and scanned PDFs use browser OCR. For Vercel, use the [always-on Chandra deployment](backend/deploy/chandra/README.md) to connect FastAPI to a GPU host over authenticated HTTPS.
 
 ### C. Smart Medicine Reminder
-Builds a daily medicine schedule from a verified prescription. View medicines, mark doses as taken, receive reminders, track adherence, and get refill alerts.
+Builds a daily medicine schedule from a verified prescription. View medicines, mark doses as taken, track adherence, and get refill alerts. Optional browser notifications alert you when scheduled doses are due while the selected family member’s Medicines page remains open; permission is requested only after you choose to enable them.
 
 ### D. Family Healthcare Management
 Create profiles for family members and manage their healthcare information in a shared account, with access permissions so each person only sees what they are allowed to see.

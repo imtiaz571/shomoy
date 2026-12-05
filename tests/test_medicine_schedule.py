@@ -69,7 +69,9 @@ class MedicineScheduleTests(unittest.TestCase):
             dose = DoseLog(on=DAY, at="08:00", status="taken")
             log_scheduled_dose(str(self.plan["_id"]), dose, self.profile)
             with self.assertRaises(HTTPException) as error:
-                log_scheduled_dose(str(self.plan["_id"]), DoseLog(on=DAY, at="19:00", status="taken"), self.profile)
+                log_scheduled_dose(
+                    str(self.plan["_id"]), DoseLog(on=DAY, at="19:00", status="taken"), self.profile
+                )
         self.assertEqual(error.exception.status_code, 422)
         db.medicine_plans.update_one.assert_called_once_with(query, {
             "$set": {"dose_log.2026-12-03.08:00": "taken"}, "$inc": {"revision": 1},
