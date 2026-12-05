@@ -96,11 +96,11 @@ def _extract_meal_instruction(text: str) -> str | None:
         return "before_meal"
     if re.search(
         r"\b(?:after\s+(?:meal|meals|food|breakfast|lunch|dinner)|pc)\b|"
-        r"খাবার\s*পর(?:ে)?|খাওয়ার\s*পর(?:ে)?|খাওয়ার\s*পর(?:ে)?|ভরা\s*পেটে",
+        r"খাবার(?:ের)?\s*পর(?:ে)?|খাওয়ার\s*পর(?:ে)?|খাওয়ার\s*পর(?:ে)?|ভরা\s*পেটে",
         lowered,
     ):
         return "after_meal"
-    if re.search(r"\b(?:with\s+(?:meal|food)|during\s+meal)\b|খাবারের\s*সাথে", lowered):
+    if re.search(r"\b(?:with\s+(?:meal|food)|during\s+meal)\b|খাবার(?:ের)?\s*(?:সাথে|সঙ্গে)", lowered):
         return "with_meal"
     return None
 
@@ -114,7 +114,9 @@ def analyze_prescription_line(line: dict) -> dict:
     """Structure a confirmed prescription row without altering confirmed text."""
     combined = " ".join(part for part in (line.get("detail", ""), line.get("value", "")) if part).strip()
     slots = _extract_slots(combined)
-    meal_instruction = _extract_meal_instruction(combined)
+    meal_instruction = (
+        _extract_meal_instruction(line.get("meal_instruction") or "") or _extract_meal_instruction(combined)
+    )
     duration = _extract_duration(line.get("detail", ""))
 
     en_parts = [SLOT_LABELS[slot]["en"] for slot in slots]

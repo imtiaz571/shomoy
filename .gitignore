@@ -1,6 +1,7 @@
 .env
 .venv/
 .vercel/
+.codex-attachments/
 /public/
 node_modules/
 /frontend/assets/ocr/

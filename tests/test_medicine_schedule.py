@@ -6,7 +6,7 @@ from bson import ObjectId
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from backend.app.main import app, create_medicine_schedule, log_medicine_dose, medicine_data, refill_due
+from backend.app.main import app, create_medicine_schedule, log_scheduled_dose, medicine_data, refill_due
 from backend.app.services.medicine_schedule import DHAKA, DoseLog, ScheduleForm, adherence, slots, source_version
 
 
@@ -67,9 +67,9 @@ class MedicineScheduleTests(unittest.TestCase):
               patch("backend.app.main.clock_now", return_value=NOW),
               patch("backend.app.main.owned_medicine_plan", return_value=(query, self.plan))):
             dose = DoseLog(on=DAY, at="08:00", status="taken")
-            log_medicine_dose(str(self.plan["_id"]), dose, self.profile)
+            log_scheduled_dose(str(self.plan["_id"]), dose, self.profile)
             with self.assertRaises(HTTPException) as error:
-                log_medicine_dose(str(self.plan["_id"]), DoseLog(on=DAY, at="19:00", status="taken"), self.profile)
+                log_scheduled_dose(str(self.plan["_id"]), DoseLog(on=DAY, at="19:00", status="taken"), self.profile)
         self.assertEqual(error.exception.status_code, 422)
         db.medicine_plans.update_one.assert_called_once_with(query, {
             "$set": {"dose_log.2026-12-03.08:00": "taken"}, "$inc": {"revision": 1},

@@ -69,7 +69,15 @@ Upload a photo or scan of a report. SOMOY extracts test results, organises them,
 ### B. Prescription Reader
 Reads printed or handwritten prescriptions and attempts to identify medicine names, doses, timing, and instructions (e.g. before / after meals). **Users review and correct the extracted information before it is saved.**
 
-To evaluate handwriting on JPEG and PNG photos, run Ollama on the same machine as FastAPI, bind it to loopback, and set `OLLAMA_NO_CLOUD=1` in the Ollama server environment. Pull `qwen3.5:4b` and set `SOMOY_PRESCRIPTION_HANDWRITING_MODEL=qwen3.5:4b` in the backend environment. A host with more memory can also try `qwen3.5:9b`. **Read handwriting** then appears on unconfirmed prescription photos. Suggestions appear alongside the original and the user enters the verified fields manually. PDF and printed-text reading continue through browser OCR. The public server needs its own private model runtime to enable handwriting recognition.
+For a local **Chandra OCR 2** test, run the following on a GPU host that also runs FastAPI. See [Datalab's Chandra setup guide](https://github.com/datalab-to/chandra#vllm-server-optional).
+
+```bash
+vllm serve datalab-to/chandra-ocr-2 --host 127.0.0.1 --port 8001 --max-model-len 8192
+```
+
+Set `SOMOY_PRESCRIPTION_HANDWRITING_MODEL=datalab-to/chandra-ocr-2` in `backend/.env` and restart FastAPI. For Qwen instead, run Ollama on the same host bound to loopback with `OLLAMA_NO_CLOUD=1`, pull `qwen3.5:4b` or `qwen3.5:9b`, and use that tag as the environment value.
+
+On an unconfirmed JPEG or PNG prescription, open **Select the medicine area** and frame the handwritten rows with their instructions, then choose **Read handwriting**. Check suggestions against the original before confirming. Chandra also shows its transcription for the current review. Printed text and scanned PDFs use browser OCR. For Vercel, use the [always-on Chandra deployment](backend/deploy/chandra/README.md) to connect FastAPI to a GPU host over authenticated HTTPS.
 
 ### C. Smart Medicine Reminder
 Builds a daily medicine schedule from a verified prescription. View medicines, mark doses as taken, receive reminders, track adherence, and get refill alerts.

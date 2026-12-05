@@ -1,8 +1,10 @@
 import re
 
 
+BANGLA_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+
 DOSE = re.compile(
-    r"(?<!\S)\d+(?:[./]\d+)?\s*(?:mcg|[µμ]g|mg|g|ml|iu|units?|tablets?|tabs?|capsules?|caps?|drops?|"
+    r"(?:^|(?<=[\s(]))\d+(?:[./]\d+)?\s*(?:mcg|[µμ]g|mg|g|ml|iu|units?|tablets?|tabs?|capsules?|caps?|drops?|"
     r"মি\.?গ্রা\.?|মিলিগ্রাম|মিলি|ট্যাবলেট|ক্যাপসুল|ফোঁটা)(?!\w)", re.IGNORECASE,
 )
 TIMING = re.compile(
@@ -17,6 +19,7 @@ MEAL = re.compile(
 )
 MEDICINE_LABEL = re.compile(r"^(?:medicine|drug|ওষুধ)\s*:\s*", re.IGNORECASE)
 NUMBERING = re.compile(r"^\d+[.)]\s+")
+INSTRUCTION_PREFIX = re.compile(r"^(?:[-–—•]\s+)?\(?\s*")
 METADATA = re.compile(r"^(?:patient|doctor|clinic|hospital|date|age|weight|diagnosis|advice|signature)\b", re.IGNORECASE)
 
 
@@ -37,8 +40,9 @@ def suggested_prescription_rows(text: str) -> list[dict[str, str]]:
         instructions_start = dose.end() if dose else 0
         timing = TIMING.search(line, instructions_start)
         meal = MEAL.search(line, instructions_start)
+        continuation_start = INSTRUCTION_PREFIX.match(line).end()
         if previous is not None and not label and not dose and (
-            (timing and timing.start() == 0) or (meal and meal.start() == 0)
+            (timing and timing.start() == continuation_start) or (meal and meal.start() == continuation_start)
         ):
             if timing and not previous["detail"]:
                 previous["detail"] = timing.group()
@@ -50,7 +54,7 @@ def suggested_prescription_rows(text: str) -> list[dict[str, str]]:
             continue
 
         markers = [match.start() for match in (dose, timing, meal) if match]
-        name = line[:min(markers, default=len(line))].strip(" \t:|,;–—-")
+        name = line[:min(markers, default=len(line))].rstrip(" \t:|,;–—-(").lstrip(" \t:|,;–—-")
         if not name or not any(char.isalpha() for char in name) or len(name) > 160:
             continue
         # Keep adjacent timing words together, but leave unrelated tail text in the raw draft.

@@ -21,7 +21,10 @@ from pymongo import MongoClient
 from pymongo.errors import DuplicateKeyError
 
 from .processing.prescription_parser import suggested_prescription_rows
-from .processing.prescription_handwriting import IMAGE_TYPES, HandwritingUnavailable, handwriting_model, read_prescription_image
+from .processing.prescription_handwriting import (
+    IMAGE_TYPES, HandwritingCrop, HandwritingUnavailable, InvalidHandwritingImage, handwriting_model,
+    read_prescription_image,
+)
 from .processing.report_parser import suggested_report_rows
 from .safety.confirmation_gate import CONFIRMED, EXTRACTED, PENDING_REVIEW, review_status
 from .safety.range_checker import printed_range_status
@@ -426,7 +429,7 @@ def save_extraction(report_id: str, data: ExtractedText, profile=Depends(owned_p
 
 
 @app.post("/api/profiles/{profile_id}/reports/{report_id}/extract-handwriting")
-def extract_handwriting(report_id: str, profile=Depends(owned_profile)):
+def extract_handwriting(report_id: str, profile=Depends(owned_profile), crop: HandwritingCrop | None = None):
     reports = app.state.db.reports
     scope = {"_id": ObjectId(report_id) if ObjectId.is_valid(report_id) else None,
              "profile_id": profile["_id"], "user_id": profile["user_id"], "kind": "prescription"}
@@ -451,11 +454,14 @@ def extract_handwriting(report_id: str, profile=Depends(owned_profile)):
     if not isinstance(image, bytes) or not image or len(image) > DOCUMENT_BLOCK_BYTES:
         raise HTTPException(415, "Use a JPEG or PNG photo up to 4 MB to read handwriting.")
     try:
-        draft = read_prescription_image(image, model)
+        draft = read_prescription_image(image, model, crop)
+    except InvalidHandwritingImage:
+        raise HTTPException(422, "Use a clear JPEG or PNG photo under 24 megapixels.") from None
     except HandwritingUnavailable:
-        raise HTTPException(503, "The handwriting model could not read this photo. Try again or enter the details manually.") from None
+        raise HTTPException(503, "The handwriting reader could not finish. Check that the model server is running or enter the details manually.") from None
     if draft["lines"]:
-        result = reports.update_one(scope, {"$set": {"status": EXTRACTED, "extraction": draft}})
+        extraction = {"method": draft["method"], "lines": draft["lines"]}
+        result = reports.update_one(scope, {"$set": {"status": EXTRACTED, "extraction": extraction}})
         if not result.matched_count:
             raise HTTPException(409, "This prescription is no longer available for extraction.")
     return draft
@@ -656,7 +662,7 @@ def update_plan(query, update):
 
 
 @app.post("/api/profiles/{profile_id}/medicine-schedule/{plan_id}/dose")
-def log_medicine_dose(plan_id: str, data: DoseLog, profile=Depends(owned_profile)):
+def log_scheduled_dose(plan_id: str, data: DoseLog, profile=Depends(owned_profile)):
     query, plan = owned_medicine_plan(plan_id, profile)
     now = clock_now()
     if not any(dose["at"] == data.at and dose["status"] != "upcoming" for dose in slots(plan, data.on, now)):
@@ -665,7 +671,7 @@ def log_medicine_dose(plan_id: str, data: DoseLog, profile=Depends(owned_profile
 
 
 @app.post("/api/profiles/{profile_id}/medicine-schedule/{plan_id}/supply")
-def update_medicine_supply(plan_id: str, data: Supply, profile=Depends(owned_profile)):
+def update_scheduled_supply(plan_id: str, data: Supply, profile=Depends(owned_profile)):
     query, plan = owned_medicine_plan(plan_id, profile)
     if not plan["enabled"] or plan["ends_on"] < clock_now().date().isoformat():
         raise HTTPException(409, "Only an active schedule can track a refill.")
