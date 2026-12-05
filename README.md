@@ -69,7 +69,21 @@ Upload a photo or scan of a report. SOMOY extracts test results, organises them,
 ### B. Prescription Reader
 Reads printed or handwritten prescriptions and attempts to identify medicine names, doses, timing, and instructions (e.g. before / after meals). **Users review and correct the extracted information before it is saved.**
 
-To evaluate handwriting on JPEG and PNG photos, run Ollama on the same machine as FastAPI, bind it to loopback, and set `OLLAMA_NO_CLOUD=1` in the Ollama server environment. Pull `qwen3.5:4b` and set `SOMOY_PRESCRIPTION_HANDWRITING_MODEL=qwen3.5:4b` in the backend environment. A host with more memory can also try `qwen3.5:9b`. **Read handwriting** then appears on unconfirmed prescription photos. Suggestions appear alongside the original and the user enters the verified fields manually. PDF and printed-text reading continue through browser OCR. The public server needs its own private model runtime to enable handwriting recognition.
+**Google Cloud Vision** can read handwriting without a GPU host. Enable the [Cloud Vision API](https://console.cloud.google.com/apis/library/vision.googleapis.com) in a dedicated Google Cloud project with billing enabled. Create an API key restricted to Cloud Vision, then set `SOMOY_PRESCRIPTION_HANDWRITING_MODEL=google-cloud-vision` and `SOMOY_GOOGLE_VISION_API_KEY` as backend environment variables. On Vercel, store the key as a secret and redeploy. Use a fictional JPEG or PNG prescription to verify the setup first. Google lists Bengali handwriting as experimental, so confirm each extracted field against the original. [Google language support](https://docs.cloud.google.com/vision/docs/languages#handwriting-scripts)
+
+**Google Gemini** reads the image directly and returns one suggestion per readable medicine name, including names with an unclear strength. The review screen flags inferred spellings. Set `SOMOY_PRESCRIPTION_HANDWRITING_MODEL=google-gemini` and store `SOMOY_GEMINI_API_KEY` as a backend secret before redeploying. The reader uses Gemini 3.5 Flash-Lite and caps requests at 25 per UTC day on Vercel production and five elsewhere. Test with fictional images. Google requires paid API service for sensitive data and prohibits clinical practice and medical advice. [Gemini API terms](https://aistudio.google.com/docs/terms)
+
+SOMOY limits Google OCR attempts to 25 per UTC day in production and 5 per UTC day per test database. Use one production database and one test database with this Google project to keep SOMOY below Google's first 1,000 free document OCR units per month. Other usage under the billing account can still produce charges. [Cloud Vision pricing](https://cloud.google.com/vision/pricing)
+
+For a local **Chandra OCR 2** test, run the following on a GPU host that also runs FastAPI. See [Datalab's Chandra setup guide](https://github.com/datalab-to/chandra#vllm-server-optional).
+
+```bash
+vllm serve datalab-to/chandra-ocr-2 --host 127.0.0.1 --port 8001 --max-model-len 8192
+```
+
+Set `SOMOY_PRESCRIPTION_HANDWRITING_MODEL=datalab-to/chandra-ocr-2` in `backend/.env` and restart FastAPI. For Qwen instead, run Ollama on the same host bound to loopback with `OLLAMA_NO_CLOUD=1`, pull `qwen3.5:4b` or `qwen3.5:9b`, and use that tag as the environment value.
+
+On an unconfirmed JPEG or PNG prescription, open **Select the medicine area** and frame the handwritten rows with their instructions, then choose **Read handwriting**. Check suggestions against the original before confirming. Chandra also shows its transcription for the current review. Printed text and scanned PDFs use browser OCR. For Vercel, use the [always-on Chandra deployment](backend/deploy/chandra/README.md) to connect FastAPI to a GPU host over authenticated HTTPS.
 
 ### C. Smart Medicine Reminder
 Builds a daily medicine schedule from a verified prescription. View medicines, mark doses as taken, track adherence, and get refill alerts. Optional browser notifications alert you when scheduled doses are due while the selected family member’s Medicines page remains open; permission is requested only after you choose to enable them.
