@@ -1,3 +1,4 @@
+import json
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -57,3 +58,32 @@ class RecordAssistantTests(unittest.TestCase):
         self.assertEqual(query["user_id"], profile["user_id"])
         self.assertIn({"status": "confirmed"}, query["$or"])
         self.assertEqual(set(projection), {"kind", "review", "status"})
+
+    def test_gemini_routes_a_paraphrase_without_receiving_record_values_or_draft_labels(self):
+        db = MagicMock()
+        confirmed = record("Hemoglobin", "11.2")
+        db.reports.find.return_value.sort.return_value = [confirmed, record("Private draft", "777", "extracted")]
+        profile = {"_id": ObjectId(), "user_id": "owner", "access": "owner"}
+        fake_route = '{"intent":"lookup","labels":[0,99,-1]}'
+        with (patch.object(app.state, "db", db, create=True),
+              patch("backend.app.main.gemini_key", return_value="configured"),
+              patch("backend.app.services.ai_service.generate_gemini", return_value=fake_route) as generate):
+            result = ask_assistant(AssistantQuestion(question="What was my oxygen-carrying protein reading?", language="en"), profile)
+        payload = json.loads(generate.call_args.args[1][0]["text"])
+        self.assertEqual(payload["labels"], ["Hemoglobin"])
+        self.assertNotIn("11.2", generate.call_args.args[1][0]["text"])
+        self.assertEqual(result["provider"], "Google Gemini")
+        self.assertEqual(result["entries"][0]["value"], "11.2")
+
+    def test_chatbot_uses_local_answers_for_viewers_and_explicit_care_requests(self):
+        db = MagicMock()
+        db.reports.find.return_value.sort.return_value = [record("Hemoglobin", "11.2")]
+        with (patch.object(app.state, "db", db, create=True),
+              patch("backend.app.main.gemini_key", return_value="configured"),
+              patch("backend.app.main.route_record_question") as route):
+            profile = {"_id": ObjectId(), "user_id": "owner", "access": "viewer"}
+            self.assertEqual(len(ask_assistant(AssistantQuestion(question="Hb"), profile)["entries"]), 1)
+            profile["access"] = "owner"
+            answer = ask_assistant(AssistantQuestion(question="Should I take a tablet?", language="en"), profile)
+            self.assertIn("Ask your doctor", answer["message"])
+        route.assert_not_called()

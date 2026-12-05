@@ -22,8 +22,8 @@ from pymongo.errors import DuplicateKeyError
 
 from .processing.prescription_parser import suggested_prescription_rows
 from .processing.prescription_handwriting import (
-    CLOUD_HANDWRITING_PROVIDERS, GOOGLE_VISION, IMAGE_TYPES, HandwritingCrop, HandwritingUnavailable,
-    InvalidHandwritingImage, handwriting_model,
+    CLOUD_HANDWRITING_PROVIDERS, GOOGLE_GEMINI, GOOGLE_VISION, IMAGE_TYPES, HandwritingCrop,
+    HandwritingUnavailable, InvalidHandwritingImage, gemini_key, handwriting_model,
     read_prescription_image,
 )
 from .processing.report_parser import suggested_report_rows
@@ -40,7 +40,8 @@ from .services.medicine_service import (
 from .services.prescription_service import analyze_prescription_line
 from .services.report_analysis import analyze_line
 from .utils.time_utils import dhaka_today
-from .services.ai_service import answer_records
+from .safety.ai_guardrails import CARE_REQUEST
+from .services.ai_service import answer_records, route_record_question
 from .services.timeline_service import build_timeline
 from .schemas.ai import AssistantQuestion
 from .services.medicine_schedule import (DoseLog, ScheduleForm, Supply, adherence, clock_now, doses_remaining,
@@ -338,12 +339,22 @@ def profile_timeline(profile=Depends(visible_profile)):
 
 @app.post("/api/profiles/{profile_id}/assistant")
 def ask_assistant(data: AssistantQuestion, profile=Depends(visible_profile)):
-    records = app.state.db.reports.find(
+    records = list(app.state.db.reports.find(
         {"profile_id": profile["_id"], "user_id": profile["user_id"],
          "$or": [{"status": CONFIRMED}, {"status": {"$exists": False}}]},
         {"kind": 1, "review": 1, "status": 1},
-    ).sort([("review.recorded_on", -1), ("_id", -1)])
-    return answer_records(data.question, data.language, records)
+    ).sort([("review.recorded_on", -1), ("_id", -1)]))
+    route = None
+    if profile.get("access") == "owner" and gemini_key() and not CARE_REQUEST.search(data.question):
+        try:
+            reserve_cloud_ai_request(GOOGLE_GEMINI)
+        except HTTPException as error:
+            if error.status_code != 429:
+                raise
+        else:
+            route = route_record_question(data.question, data.language, records)
+    reply = answer_records(data.question, data.language, records, route)
+    return {**reply, "provider": "Google Gemini"} if route else reply
 
 
 @app.post("/api/profiles/{profile_id}/reports", status_code=201)
@@ -430,7 +441,7 @@ def save_extraction(report_id: str, data: ExtractedText, profile=Depends(owned_p
     return draft
 
 
-def reserve_cloud_handwriting_request(model):
+def reserve_cloud_ai_request(model):
     limit = 25 if os.getenv("VERCEL_ENV") == "production" else 5
     day = datetime.now(timezone.utc).date().isoformat()
     usage = app.state.db.ocr_usage
@@ -472,7 +483,7 @@ def extract_handwriting(report_id: str, profile=Depends(owned_profile), crop: Ha
     if not isinstance(image, bytes) or not image or len(image) > DOCUMENT_BLOCK_BYTES:
         raise HTTPException(415, "Use a JPEG or PNG photo up to 4 MB to read handwriting.")
     if model in CLOUD_HANDWRITING_PROVIDERS:
-        reserve_cloud_handwriting_request(model)
+        reserve_cloud_ai_request(model)
     try:
         draft = read_prescription_image(image, model, crop)
     except InvalidHandwritingImage:
