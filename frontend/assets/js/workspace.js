@@ -315,6 +315,7 @@ async function review() {
           const item = node("li", undefined, list);
           node("p", [line.label || "Medicine name unclear", line.value || "Dose or strength unclear",
             line.detail, line.meal_instruction].filter(Boolean).join(" · "), item);
+          if (line.name_uncertain) node("p", "Name uncertain. Check the spelling on the original.", item);
           const use = node("button", "Copy to review", item);
           use.type = "button";
           use.className = "quiet";
@@ -355,8 +356,8 @@ async function review() {
     if (initialDraft) showDraft(initialDraft);
     if (record.handwriting_available) {
       const getCrop = handwritingCrop(record.id, source);
-      if (record.handwriting_provider === "Google Cloud Vision") {
-        node("p", "Read handwriting sends the selected medicine area to Google Cloud Vision. With no selection, it sends the full photo.", source);
+      if (record.handwriting_provider) {
+        node("p", `Read handwriting sends the selected medicine area to ${record.handwriting_provider}. With no selection, it sends the full photo.`, source);
       }
       const handwriting = node("button", "Read handwriting", source);
       handwriting.type = "button";

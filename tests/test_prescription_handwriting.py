@@ -12,7 +12,8 @@ from pymongo.errors import DuplicateKeyError
 
 from backend.app.main import app, extract_handwriting
 from backend.app.processing.prescription_handwriting import (
-    CHANDRA_MODEL, GOOGLE_VISION, HandwritingCrop, HandwritingUnavailable, InvalidHandwritingImage,
+    CHANDRA_MODEL, GEMINI_MODEL, GOOGLE_GEMINI, GOOGLE_VISION, HandwritingCrop, HandwritingUnavailable,
+    InvalidHandwritingImage,
     handwriting_model, prepare_prescription_photo,
     read_prescription_image,
 )
@@ -28,6 +29,37 @@ def prescription_photo() -> bytes:
 
 
 class PrescriptionHandwritingTests(unittest.TestCase):
+    def test_gemini_keeps_an_uncertain_name_without_strength_and_sends_full_photo_by_default(self):
+        config = {"VERCEL": "1", "SOMOY_PRESCRIPTION_HANDWRITING_MODEL": GOOGLE_GEMINI,
+                  "SOMOY_GEMINI_API_KEY": "fixture-key"}
+        row = {"label": "Example Brand", "value": "", "detail": "", "meal_instruction": "",
+               "name_uncertain": True}
+        content = {"parts": [{"thought": True, "text": "Ignored"}, {"text": json.dumps({"lines": [row]})}]}
+        output = {"candidates": [{"finishReason": "STOP", "content": content}]}
+        with (patch.dict("os.environ", config, clear=True),
+              patch("backend.app.processing.prescription_handwriting.GEMINI_OPENER.open",
+                    return_value=BytesIO(json.dumps(output).encode())) as send):
+            self.assertEqual(handwriting_model(), GOOGLE_GEMINI)
+            draft = read_prescription_image(prescription_photo(), GOOGLE_GEMINI)
+        request = send.call_args.args[0]
+        self.assertEqual(request.full_url,
+                         f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent")
+        self.assertEqual(request.get_header("X-goog-api-key"), "fixture-key")
+        payload = json.loads(request.data)
+        image = payload["contents"][0]["parts"][0]["inlineData"]
+        self.assertEqual(image["mimeType"], "image/jpeg")
+        with Image.open(BytesIO(base64.b64decode(image["data"]))) as sent_image:
+            self.assertEqual(sent_image.size, (30, 60))
+        self.assertEqual(draft, {"method": "handwriting", "lines": [row]})
+
+    def test_gemini_rejects_a_truncated_response(self):
+        output = b'{"candidates":[{"finishReason":"MAX_TOKENS"}]}'
+        with (patch.dict("os.environ", {"SOMOY_GEMINI_API_KEY": "fixture-key"}, clear=True),
+              patch("backend.app.processing.prescription_handwriting.GEMINI_OPENER.open",
+                    return_value=BytesIO(output)),
+              self.assertRaises(HandwritingUnavailable)):
+            read_prescription_image(prescription_photo(), GOOGLE_GEMINI)
+
     def test_google_vision_reads_one_document_and_keeps_key_out_of_url(self):
         config = {"SOMOY_PRESCRIPTION_HANDWRITING_MODEL": GOOGLE_VISION,
                   "SOMOY_GOOGLE_VISION_API_KEY": "fixture-key"}

@@ -22,7 +22,8 @@ from pymongo.errors import DuplicateKeyError
 
 from .processing.prescription_parser import suggested_prescription_rows
 from .processing.prescription_handwriting import (
-    GOOGLE_VISION, IMAGE_TYPES, HandwritingCrop, HandwritingUnavailable, InvalidHandwritingImage, handwriting_model,
+    CLOUD_HANDWRITING_PROVIDERS, GOOGLE_VISION, IMAGE_TYPES, HandwritingCrop, HandwritingUnavailable,
+    InvalidHandwritingImage, handwriting_model,
     read_prescription_image,
 )
 from .processing.report_parser import suggested_report_rows
@@ -319,7 +320,7 @@ def profile_details(profile=Depends(visible_profile), record_id: str | None = No
             "kind": kind, "status": status, "review": review,
             "content_type": record.get("content_type"),
             "handwriting_available": bool(handwriting),
-            "handwriting_provider": "Google Cloud Vision" if handwriting == GOOGLE_VISION else None,
+            "handwriting_provider": CLOUD_HANDWRITING_PROVIDERS.get(handwriting),
         })
     data = member_view(profile, profile["user_id"])
     return {**data, "access": profile.get("access", "owner"), "reports": reports}
@@ -429,11 +430,12 @@ def save_extraction(report_id: str, data: ExtractedText, profile=Depends(owned_p
     return draft
 
 
-def reserve_google_vision_request():
+def reserve_cloud_handwriting_request(model):
     limit = 25 if os.getenv("VERCEL_ENV") == "production" else 5
     day = datetime.now(timezone.utc).date().isoformat()
     usage = app.state.db.ocr_usage
-    scope = {"_id": f"google-vision:{day}", "count": {"$lt": limit}}
+    provider = "google-vision" if model == GOOGLE_VISION else model
+    scope = {"_id": f"{provider}:{day}", "count": {"$lt": limit}}
     increment = {"$inc": {"count": 1}}
     try:
         result = usage.update_one(scope, increment, upsert=True)
@@ -469,8 +471,8 @@ def extract_handwriting(report_id: str, profile=Depends(owned_profile), crop: Ha
     image = source.get("content")
     if not isinstance(image, bytes) or not image or len(image) > DOCUMENT_BLOCK_BYTES:
         raise HTTPException(415, "Use a JPEG or PNG photo up to 4 MB to read handwriting.")
-    if model == GOOGLE_VISION:
-        reserve_google_vision_request()
+    if model in CLOUD_HANDWRITING_PROVIDERS:
+        reserve_cloud_handwriting_request(model)
     try:
         draft = read_prescription_image(image, model, crop)
     except InvalidHandwritingImage:

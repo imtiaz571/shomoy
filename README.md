@@ -69,6 +69,8 @@ Upload a photo or scan of a report. SOMOY extracts test results, organises them,
 ### B. Prescription Reader
 Reads printed or handwritten prescriptions and attempts to identify medicine names, doses, timing, and instructions (e.g. before / after meals). **Users review and correct the extracted information before it is saved.**
 
+**Google Gemini** reads the image directly and returns one suggestion per readable medicine name, including names with an unclear strength. The review screen flags inferred spellings. Set `SOMOY_PRESCRIPTION_HANDWRITING_MODEL=google-gemini` and store `SOMOY_GEMINI_API_KEY` as a backend secret before redeploying. The reader uses Gemini 3.5 Flash-Lite and caps requests at 25 per UTC day on Vercel production and five elsewhere. Test with fictional images. Google requires paid API service for sensitive data and prohibits clinical practice and medical advice. [Gemini API terms](https://aistudio.google.com/docs/terms)
+
 For a local **Chandra OCR 2** test, run the following on a GPU host that also runs FastAPI. See [Datalab's Chandra setup guide](https://github.com/datalab-to/chandra#vllm-server-optional).
 
 ```bash
