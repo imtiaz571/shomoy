@@ -1,6 +1,8 @@
 const assistantCopy = {
   en: {
     intro: "Ask about confirmed reports and prescriptions, or prepare questions for your doctor.",
+    privacy: "When Gemini is available, questions you submit as the profile owner and the names of confirmed tests and medicines may be sent to Google Gemini. SOMOY doesn’t attach stored results or files.",
+    gemini: "Matched with Google Gemini",
     field: "Your question", submit: "Ask about records", loading: "Checking confirmed records…",
     error: "Couldn’t check the records. Try again in a moment.", source: "Open confirmed record",
     timing: "Recorded timing", range: "Printed range", meal: "Recorded meal instructions",
@@ -8,6 +10,8 @@ const assistantCopy = {
   },
   bn: {
     intro: "যাচাই করা রিপোর্ট ও প্রেসক্রিপশন সম্পর্কে জানতে বা চিকিৎসকের জন্য প্রশ্ন তৈরি করতে এখানে লিখুন।",
+    privacy: "Gemini চালু থাকলে, প্রোফাইলের মালিকের পাঠানো প্রশ্ন এবং যাচাই করা পরীক্ষা ও ওষুধের নাম Google Gemini-তে যেতে পারে। SOMOY সংরক্ষিত ফলাফল বা ফাইল পাঠায় না।",
+    gemini: "Google Gemini দিয়ে মিল খোঁজা হয়েছে",
     field: "আপনার প্রশ্ন", submit: "নথি সম্পর্কে জিজ্ঞেস করুন", loading: "যাচাই করা নথি দেখা হচ্ছে…",
     error: "নথি দেখা যায়নি। একটু পরে আবার চেষ্টা করুন।", source: "যাচাই করা নথি খুলুন",
     timing: "লেখা সময়", range: "রিপোর্টে দেওয়া সীমা", meal: "খাবারের সঙ্গে ওষুধ খাওয়ার লেখা নির্দেশ",
@@ -21,6 +25,7 @@ function renderAssistantAnswer(results, question, reply, language) {
   results.replaceChildren();
   node("p", question, results).className = "assistant-question";
   node("p", reply.message, results);
+  if (reply.provider === "Google Gemini") node("p", copy.gemini, results);
   if (reply.doctor_questions.length) {
     const list = node("ul", undefined, results);
     reply.doctor_questions.forEach(prompt => node("li", prompt, list));
@@ -48,6 +53,7 @@ function showAssistant() {
   const localized = node("div", undefined, form);
   localized.className = "assistant-fields";
   const intro = node("p", undefined, localized);
+  const privacy = node("p", undefined, localized);
   const label = node("label", undefined, localized);
   label.htmlFor = "assistant-question";
   const input = node("input", undefined, localized);
@@ -71,6 +77,7 @@ function showAssistant() {
     localized.lang = language;
     status.lang = language;
     intro.textContent = copy.intro;
+    privacy.textContent = copy.privacy;
     label.textContent = copy.field;
     submit.textContent = copy.submit;
     suggestions.replaceChildren();
