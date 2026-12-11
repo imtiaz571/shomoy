@@ -1,0 +1,60 @@
+# Builds the MongoDB PHP extension for Vercel's PHP runtime (vercel-php: Remi's PHP 8.5 on Enterprise Linux 9)
+# and commits it as api/ext/mongodb.so, which api/php.ini loads. Built without snappy, zstd and system
+# utf8proc, because the runtime cannot load libraries the function ships; it already has OpenSSL and SASL.
+name: Build MongoDB extension for Vercel
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/build-mongodb-extension.yml
+
+permissions:
+  contents: write
+
+env:
+  MONGODB_EXT_VERSION: 2.5.10
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: almalinux:9
+    steps:
+      - name: Install Remi PHP 8.5 and build tools
+        run: |
+          dnf -y install epel-release
+          dnf -y install https://rpms.remirepo.net/enterprise/remi-release-9.rpm
+          dnf -y install php85-php-devel php85-php-cli gcc make openssl-devel cyrus-sasl-devel git findutils
+
+      - uses: actions/checkout@v4
+
+      - name: Build the extension
+        run: |
+          curl -fsSL -o /tmp/mongodb.tgz "https://pecl.php.net/get/mongodb-${MONGODB_EXT_VERSION}.tgz"
+          tar xzf /tmp/mongodb.tgz -C /tmp
+          cd "/tmp/mongodb-${MONGODB_EXT_VERSION}"
+          /opt/remi/php85/root/usr/bin/phpize
+          ./configure --with-php-config=/opt/remi/php85/root/usr/bin/php-config \
+            --with-mongodb-system-libs=no --with-mongodb-ssl=openssl --with-mongodb-sasl=cyrus \
+            --with-mongodb-snappy=no --with-mongodb-zstd=no --with-mongodb-zlib=bundled \
+            --with-mongodb-utf8proc=bundled --with-mongodb-client-side-encryption=no
+          make -j"$(nproc)"
+          strip modules/mongodb.so
+          ldd modules/mongodb.so
+          if ldd modules/mongodb.so | grep -Ei 'snappy|zstd|utf8proc|libz\.so'; then
+            echo "The extension still needs a library the Vercel runtime lacks" >&2; exit 1
+          fi
+          /opt/remi/php85/root/usr/bin/php -n -d extension="$PWD/modules/mongodb.so" \
+            -r 'echo "mongodb ", phpversion("mongodb"), " on PHP ", PHP_VERSION, PHP_EOL; new MongoDB\Driver\Manager("mongodb://127.0.0.1");'
+          mkdir -p "$GITHUB_WORKSPACE/api/ext"
+          cp modules/mongodb.so "$GITHUB_WORKSPACE/api/ext/mongodb.so"
+
+      - name: Commit api/ext/mongodb.so
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          cd "$GITHUB_WORKSPACE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add api/ext/mongodb.so
+          git diff --cached --quiet || git commit -m "Build MongoDB extension ${MONGODB_EXT_VERSION} for Vercel PHP 8.5"
+          git push

@@ -1,0 +1,9 @@
+.git
+.vercel
+node_modules
+public
+frontend
+scripts
+demo-documents
+backend/.env
+**/.env

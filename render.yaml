@@ -1,0 +1,47 @@
+# Render Blueprint for the SOMOY API (New → Blueprint in the Render dashboard).
+# Secrets marked sync: false are entered in the dashboard; copy them from Vercel's production settings.
+services:
+  - type: web
+    name: somoy-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    # Next to the MongoDB Atlas cluster: every query crosses the distance between them.
+    region: singapore
+    # Free instances sleep when idle (first request then takes ~1 minute) and cannot send reminders on time.
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: SOMOY_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB
+        value: somoy
+      - key: JWT_SECRET
+        sync: false
+      - key: SOMOY_FIREBASE_API_KEY
+        sync: false
+      - key: SOMOY_PRESCRIPTION_HANDWRITING_MODEL
+        sync: false
+      - key: SOMOY_GEMINI_API_KEY
+        sync: false
+      - key: SOMOY_GOOGLE_VISION_API_KEY
+        sync: false
+      - key: SOMOY_DOCUMENT_KEY
+        sync: false
+      - key: SOMOY_PUSH_PUBLIC_KEY
+        sync: false
+      - key: SOMOY_PUSH_PRIVATE_KEY
+        sync: false
+      - key: SOMOY_PUSH_SUBJECT
+        sync: false
+      - key: SOMOY_REMINDER_SECRET
+        sync: false
+      - key: SOMOY_CALENDAR_CLIENT_ID
+        sync: false
+      - key: SOMOY_CALENDAR_CLIENT_SECRET
+        sync: false
+      - key: SOMOY_CALENDAR_REDIRECT_URI
+        sync: false
+      - key: SOMOY_CALENDAR_TOKEN_KEY
+        sync: false

@@ -75,7 +75,7 @@ Reads printed or handwritten prescriptions and attempts to identify medicine nam
 
 SOMOY limits Google OCR attempts to 25 per UTC day in production and 5 per UTC day per test database. Use one production database and one test database with this Google project to keep SOMOY below Google's first 1,000 free document OCR units per month. Other usage under the billing account can still produce charges. [Cloud Vision pricing](https://cloud.google.com/vision/pricing)
 
-For a local handwriting model, run Ollama on the FastAPI host bound to loopback with `OLLAMA_NO_CLOUD=1`, pull `qwen3.5:4b` or `qwen3.5:9b`, and set that tag as `SOMOY_PRESCRIPTION_HANDWRITING_MODEL` in `backend/.env`. Local models are disabled on Vercel.
+For a local handwriting model, run Ollama on the API host bound to loopback with `OLLAMA_NO_CLOUD=1`, pull `qwen3.5:4b` or `qwen3.5:9b`, and set that tag as `SOMOY_PRESCRIPTION_HANDWRITING_MODEL` in `backend/.env`. Local models are disabled on Vercel.
 
 Uploading a prescription starts extraction and fills the unverified review form. Gemini supports photographs and PDFs, with browser OCR available for printed text and as a fallback. For photos, **Select the medicine area** lets you retry a specific area. Confirm the document before verifying and activating any proposed medicine schedules.
 
@@ -106,8 +106,8 @@ Open **Health timeline** and select a family member. Choose a measurement to see
 
 | Component | Technology |
 |---|---|
-| Backend | FastAPI (Python) |
-| Database | MongoDB (via PyMongo) |
+| Backend | PHP 8.4+ (no framework, no Composer packages) |
+| Database | MongoDB (via the PHP `mongodb` extension) |
 | Web layer | PHP 8, Bootstrap 5, vanilla JavaScript, Chart.js |
 | Report Processing | OpenCV, Tesseract OCR |
 | AI Processing | Gemini 2.5 Flash |
@@ -117,11 +117,11 @@ Open **Health timeline** and select a family member. Choose a measurement to see
 
 ## System Architecture
 
-SOMOY is split into four layers because of one specific risk: OCR and AI can misread a handwritten prescription or a report value. So extraction (`processing/`) is kept separate from use (`services/`), and `safety/` sits between them — no extracted value reaches a reminder, a chart, or an AI answer without passing the confirmation gate and, for reports, the range checker:
+SOMOY is split into four layers because of one specific risk: OCR and AI can misread a handwritten prescription or a report value. So extraction (`backend/src/parsers.php`, `handwriting.php`) is kept separate from use (the other services in `backend/src/`), and `backend/src/safety.php` sits between them — no extracted value reaches a reminder, a chart, or an AI answer without passing the confirmation gate and, for reports, the range checker:
 
 ```text
 ┌─────────────┐      ┌──────────────────┐      ┌─────────────────┐
-│ PHP Web App │─────▶│  FastAPI Backend │─────▶│    MongoDB      │
+│ PHP Web App │─────▶│  PHP API Backend │─────▶│    MongoDB      │
 │ HTML /      │ JWT  │  Auth · Profiles │      │  Users · Family │
 │ Bootstrap / │◀─────│  Reports · Meds  │      │  Reports · Meds │
 │ JS / Chart.js│      │  Timeline · AI   │      │  Reminders      │
@@ -147,30 +147,33 @@ SOMOY is split into four layers because of one specific risk: OCR and AI can mis
 
 ```text
 shomoy-ai/
-├── api/                          # Vercel entry points only
-│   ├── [...path].py              # Forwards /api/* to the FastAPI app
+├── api/
+│   ├── index.php                 # The API entry point (served by the Docker image)
 │   └── site.php                  # Serves the app shell and old page URLs
 │
-├── backend/
-│   ├── app/
-│   │   ├── main.py               # Creates the app, adds middleware, plugs in routers
-│   │   ├── core/                 # Shared plumbing
-│   │   │   ├── config.py         # Loads backend/.env
-│   │   │   ├── database.py       # MongoDB connection, indexes, query timing
-│   │   │   ├── security.py       # Session tokens and the signed-in-user dependency
-│   │   │   ├── dependencies.py   # Profile access checks (owner / viewer)
-│   │   │   └── middleware.py     # Private caching + Server-Timing headers
-│   │   ├── routers/              # HTTP endpoints, one file per area
-│   │   │   ├── auth.py  account.py  profiles.py  assistant.py
-│   │   │   └── documents.py  medicines.py  calendar.py  reminders.py
-│   │   ├── schemas/              # Request and response models
-│   │   ├── services/             # Business logic
-│   │   ├── processing/           # Turns documents into structured data
-│   │   ├── safety/               # Range checks, confirmation gate, AI guardrails
-│   │   └── utils/
-│   ├── scripts/create_indexes.py # One-off: build MongoDB indexes in production
-│   ├── requirements.txt
+├── backend/                      # The API, in plain PHP
+│   ├── app.php                   # Loads backend/.env, registers routes, serves a request
+│   ├── routes/                   # HTTP endpoints, one file per area
+│   │   ├── auth.php              # Sign-in, preferences, account, Google Calendar
+│   │   ├── profiles.php  medicines.php  documents.php
+│   │   └── assistant.php         # Assistant chats and closed-tab reminders
+│   ├── src/
+│   │   ├── core.php              # Environment, text helpers, time (Asia/Dhaka)
+│   │   ├── http.php              # Requests, responses, router, background tasks
+│   │   ├── db.php                # MongoDB access, indexes, query timing
+│   │   ├── validate.php          # Request schemas and FastAPI-style 422 errors
+│   │   ├── security.php          # Session tokens, profile access (owner / viewer)
+│   │   ├── safety.php            # Confirmation gate, range checker, AI guardrails
+│   │   ├── parsers.php           # OCR text → suggested rows
+│   │   ├── handwriting.php       # Gemini, Cloud Vision and local readers
+│   │   ├── documents.php         # Encrypted originals and photo previews (GD)
+│   │   ├── prescriptions.php  schedule.php  reports.php  assistant.php
+│   │   └── integrations.php      # Firebase, Google Calendar, Web Push
+│   ├── scripts/create_indexes.php # One-off: build MongoDB indexes in production
 │   └── .env.example
+│
+├── Dockerfile  docker/           # The API image: PHP + Apache + MongoDB extension
+├── render.yaml                   # Render Blueprint for the API (Singapore)
 │
 ├── frontend/
 │   ├── index.html                # App shell (static in production)
@@ -190,18 +193,17 @@ shomoy-ai/
 │
 ├── scripts/prepare-ocr.cjs       # Copies OCR files into place (used by the Vercel build)
 ├── package.json                  # Frontend build dependencies (OCR)
-├── requirements.txt              # Python dependencies for Vercel (keep in sync with backend/)
 ├── vercel.json                   # Build, routes and headers for Vercel
 └── firebase.json                 # Firebase Authentication providers
 ```
 
-**How the layers fit together:** `routers/` validate requests and delegate → `services/` hold the business logic → `processing/` turns images into structured data → `safety/` gates everything before it can be used. Extracted data carries `status: extracted` until a user confirms it (`status: confirmed`); only confirmed records feed reminders, the timeline, and the AI assistant.
+**How the layers fit together:** `backend/routes/` validate requests and delegate → the services in `backend/src/` hold the business logic → `parsers.php` and `handwriting.php` turn documents into structured data → `safety.php` gates everything before it can be used. Extracted data carries `status: extracted` until a user confirms it (`status: confirmed`); only confirmed records feed reminders, the timeline, and the AI assistant.
 
 ## Getting Started
 
 ### Prerequisites
 
-- Python 3.11+
+- PHP 8.4+ with the `mongodb`, `curl`, `mbstring`, `intl`, `gd` and `openssl` extensions (on Windows, enable them in `php.ini`; the MongoDB extension DLL comes from the [driver releases](https://github.com/mongodb/mongo-php-driver/releases))
 - MongoDB (local install or a free MongoDB Atlas cluster)
 - Tesseract OCR (installed on your system, with Bangla + English language data if you plan to OCR Bangla text)
 - A Gemini API key
@@ -213,22 +215,16 @@ shomoy-ai/
 git clone <url-of-this-repository>
 cd somoy
 
-# 2. Set up the backend
-cd backend
-python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
-pip install -r requirements.txt
+# 2. Configure environment
+cp backend/.env.example backend/.env
+# Edit backend/.env: set MONGODB_URI, a long random JWT_SECRET, and your SOMOY_GEMINI_API_KEY
 
-# 3. Configure environment
-cp .env.example .env
-# Edit .env: set MONGODB_URI, a long random JWT_SECRET, and your GEMINI_API_KEY
+# 3. Make sure MongoDB is running locally (or your Atlas URI is set in backend/.env)
+# No schema creation needed: collections are created on first use, and indexes
+# are built on the first request.
 
-# 4. Make sure MongoDB is running locally (or your Atlas URI is set in .env)
-# No schema creation needed — collections and indexes are created on first use /
-# by the app's startup initialisation.
-
-# 5. Run the server
-uvicorn app.main:app --reload
+# 4. Run the API on port 8000 (the local frontend calls it there)
+php -S 127.0.0.1:8000 api/index.php
 ```
 
 From the repository root, serve the PHP frontend with `php -S 127.0.0.1:8080 -t frontend api/site.php` and open `http://127.0.0.1:8080` to sign in to Shomoy. On Windows with XAMPP, use `C:\xampp\php\php.exe` if PHP is missing from PATH.
@@ -245,7 +241,7 @@ Account preferences support personal care, family care, or both. A personal prof
 
 ### Firebase sign-in
 
-Enable both **Email/Password** and **Google** in Firebase Authentication for the project used by SOMOY. Set `SOMOY_FIREBASE_API_KEY` in the FastAPI environment. Set `SOMOY_FIREBASE_PROJECT_ID` and `SOMOY_FIREBASE_AUTH_DOMAIN` if deploying with a different Firebase project or auth domain. Add each deployed site hostname to Firebase Authentication’s authorized domains. [Email/password setup](https://firebase.google.com/docs/auth/web/password-auth) · [Google sign-in setup](https://firebase.google.com/docs/auth/web/google-signin)
+Enable both **Email/Password** and **Google** in Firebase Authentication for the project used by SOMOY. Set `SOMOY_FIREBASE_API_KEY` in the API environment. Set `SOMOY_FIREBASE_PROJECT_ID` and `SOMOY_FIREBASE_AUTH_DOMAIN` if deploying with a different Firebase project or auth domain. Add each deployed site hostname to Firebase Authentication’s authorized domains. [Email/password setup](https://firebase.google.com/docs/auth/web/password-auth) · [Google sign-in setup](https://firebase.google.com/docs/auth/web/google-signin)
 
 The app only offers sign-in. Provision and verify email/password accounts in Firebase before use. A first Google sign-in can create a Firebase account. A previously registered SOMOY user must use the same verified email and may need to enter their previous SOMOY password once to link existing records.
 
@@ -257,15 +253,15 @@ For closed-tab reminders, configure `SOMOY_PUSH_PUBLIC_KEY` and `SOMOY_PUSH_PRIV
 
 ### Vercel deployment
 
-Vercel serves the app shell as a static `index.html` and runs FastAPI in the Singapore region (`sin1`), next to the MongoDB Atlas cluster. Keep the two in the same region: every database query crosses the distance between them. The browser uses same-origin `/api/*` routes, including the Google Calendar callback. Leave `SOMOY_API_BASE` unset on Vercel. Cloudflare Free manages DNS for `shomoy.tech`.
+Vercel serves the app shell as a static `index.html` and forwards `/api/*` to the PHP API, which runs as a Docker service on Render in Singapore, next to the MongoDB Atlas cluster. (Vercel's PHP runtime has no MongoDB extension.) Keep the two in the same region: every database query crosses the distance between them. The browser uses same-origin `/api/*` routes, including the Google Calendar callback. Leave `SOMOY_API_BASE` unset on Vercel. Cloudflare Free manages DNS for `shomoy.tech`.
 
-On Vercel the API does not build MongoDB indexes at startup, which keeps cold starts fast. After changing `ensure_indexes` in `backend/app/main.py`, run `python backend/scripts/create_indexes.py` once against production. Each API response carries a `Server-Timing` header with its database time and query count, visible in the browser's network panel.
+The API builds MongoDB indexes on its first request after each start. To build them by hand after changing `ensure_indexes` in `backend/src/db.php`, run `php backend/scripts/create_indexes.php`. Each API response carries a `Server-Timing` header with its database time and query count, visible in the browser's network panel.
 
 1. Configure MongoDB, the JWT signing secret, and Firebase in Vercel’s production environment. Retain any existing document or calendar encryption keys when updating the deployment.
 2. Stage the release with `vercel deploy --prod --skip-domain`. Check the homepage, the public Firebase config endpoint, and an authenticated request from a test account before promoting it. [Vercel deployment staging](https://vercel.com/docs/cli/deploy)
 3. If the custom domain changes, add it to the Vercel project and copy the DNS records Vercel provides to Cloudflare.
 
-While FastAPI is running, open `http://localhost:8000/docs` to see the API routes available in the current build.
+Every API route is registered in `backend/routes/`; `backend/app.php` lists the files.
 
 **First-run check:** Sign in with a verified Firebase test account and create a fictional family profile in the test database.
 
@@ -336,7 +332,7 @@ This is a closed three-person team project, not an open-source community project
 - **Branches:** `dev1-backend` (backend, MongoDB, APIs), `dev2-ai` (OCR, Gemini, safety checks), `dev3-frontend` (UI, charts, integration). Merge to `main` only when the upload → verify → confirm flow still runs end-to-end.
 - **The confirmation gate is not negotiable.** No pull request may let unconfirmed OCR/AI output create a medicine reminder, appear on the timeline, or be quoted by the AI assistant.
 - **No real health data in Git. Ever.** No real reports, prescriptions, patient names, `.env` files, Gemini keys, or JWT secrets. Test and demo data must be fictional.
-- **AI behaviour boundary:** code that touches `processing/` or `services/ai_service.py` must preserve the two refusals — no diagnosis, no dose changes — and be checked against `safety/ai_guardrails.py`.
+- **AI behaviour boundary:** code that touches `backend/src/handwriting.php`, `parsers.php` or `assistant.php` must preserve the two refusals — no diagnosis, no dose changes — and be checked against the guardrails in `backend/src/safety.php`.
 
 ## License & Use
 
@@ -347,6 +343,6 @@ SOMOY is a student/team project built for Bangladeshi family healthcare. It is n
 **SOMOY** — Making healthcare easier to understand, manage, and remember.
 ### Google Calendar reminders
 
-Set `SOMOY_CALENDAR_CLIENT_ID`, `SOMOY_CALENDAR_CLIENT_SECRET`, `SOMOY_CALENDAR_REDIRECT_URI`, and `SOMOY_CALENDAR_TOKEN_KEY` on the backend to enable the optional connection on Medicines. Create a Google Cloud OAuth web application, enable the Calendar API, and register the exact production callback URL `https://shomoy.tech/api/auth/google-calendar/callback`. During OAuth testing, add the Google accounts that will test the connection to the consent screen. The token key is a URL-safe base64-encoded 32-byte secret. Generate one locally with `python -c "import secrets; print(secrets.token_urlsafe(32) + '=')"` and store it in the backend secret manager.
+Set `SOMOY_CALENDAR_CLIENT_ID`, `SOMOY_CALENDAR_CLIENT_SECRET`, `SOMOY_CALENDAR_REDIRECT_URI`, and `SOMOY_CALENDAR_TOKEN_KEY` on the backend to enable the optional connection on Medicines. Create a Google Cloud OAuth web application, enable the Calendar API, and register the exact production callback URL `https://shomoy.tech/api/auth/google-calendar/callback`. During OAuth testing, add the Google accounts that will test the connection to the consent screen. The token key is a URL-safe base64-encoded 32-byte secret. Generate one locally with `php -r "echo strtr(base64_encode(random_bytes(32)), '+/', '-_');"` and store it in the backend secret manager.
 
 Each connection creates a dedicated SOMOY Medicines calendar for the selected profile. SOMOY requests access to calendars created by the app and encrypts the refresh token before storing it. Schedule changes trigger reconciliation. The existing reminder dispatcher retries pending updates when its shared secret and a scheduled caller are configured. Disconnecting removes that profile's dedicated calendar.
