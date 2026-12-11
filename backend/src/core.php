@@ -278,10 +278,10 @@ function b64url_decode(string $text): string|false
     return base64_decode($text . str_repeat('=', (4 - strlen($text) % 4) % 4), true);
 }
 
-/** base64.b64decode(value, altchars=b"-_", validate=True) */
+/** base64.b64decode(value, altchars=b"-_", validate=True): accepts both alphabets, padding required. */
 function b64_key_decode(string $text): string|false
 {
-    if (!preg_match('~^[A-Za-z0-9_\-]*={0,2}$~', $text) || strlen($text) % 4 !== 0) {
+    if (!preg_match('~^[A-Za-z0-9_\-+/]*={0,2}$~', $text) || strlen($text) % 4 !== 0) {
         return false;
     }
     return base64_decode(strtr($text, '-_', '+/'), true);
