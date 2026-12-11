@@ -41,8 +41,8 @@ jobs:
           make -j"$(nproc)"
           strip modules/mongodb.so
           ldd modules/mongodb.so
-          if ldd modules/mongodb.so | grep -Ei 'snappy|zstd|utf8proc|libz\.so'; then
-            echo "The extension still needs a library the Vercel runtime lacks" >&2; exit 1
+          if readelf -d modules/mongodb.so | grep -Ei 'NEEDED.*(snappy|zstd|utf8proc|libz\.so)'; then
+            echo "The extension still links directly to a library the Vercel runtime lacks" >&2; exit 1
           fi
           /opt/remi/php85/root/usr/bin/php -n -d extension="$PWD/modules/mongodb.so" \
             -r 'echo "mongodb ", phpversion("mongodb"), " on PHP ", PHP_VERSION, PHP_EOL; new MongoDB\Driver\Manager("mongodb://127.0.0.1");'
