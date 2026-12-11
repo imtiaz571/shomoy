@@ -1,0 +1,13 @@
+{
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.pytest_cache": true,
+    "backend/venv": true,
+    "node_modules": true,
+    ".vercel": true
+  },
+  "search.exclude": {
+    "frontend/assets/ocr": true
+  },
+  "python.defaultInterpreterPath": "${workspaceFolder}/backend/venv/Scripts/python.exe"
+}
