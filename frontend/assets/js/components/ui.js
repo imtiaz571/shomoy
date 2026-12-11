@@ -439,16 +439,15 @@ export function createReadOnlyBanner(lang) {
 }
 
 /**
- * Atoms-inspired brand wordmark with organic pebble accent.
+ * SHOMOY dial wordmark used in the public header.
  * @param {'bn'|'en'} lang
  * @param {string} href
  */
 export function createBrandMark(lang, href) {
   return el(
     'a',
-    { className: 'brand-wordmark', href },
-    el('span', { className: 'brand-pebble', 'aria-hidden': 'true' }),
-    el('span', {}, t(lang, 'brandFull'))
+    { className: 'brand-wordmark', href, 'aria-label': t(lang, 'brandFull') },
+    el('img', { src: '/assets/shomoy-dial-wordmark.svg', width: '138', height: '30', alt: 'SHOMOY' })
   );
 }
 
