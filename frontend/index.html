@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="bn" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="somoy-api-base" content="" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" type="image/svg+xml" href="/assets/shomoy-clock.svg" />
+    <title>সময় (SOMOY) — পরিবারের স্বাস্থ্য নথি ও ওষুধের রুটিন</title>
+    <meta name="description" content="বাংলাদেশের পরিবারের পরিচর্যাকারীদের জন্য বাংলা-প্রথম স্বাস্থ্য নথি, প্রেসক্রিপশন পর্যালোচনা, ওষুধের সময়সূচি এবং স্বাস্থ্য টাইমলাইন ওয়েব অ্যাপ।" />
+    <meta property="og:title" content="সময় (SOMOY) — পরিবারের স্বাস্থ্য নথি ও ওষুধের রুটিন" />
+    <meta property="og:description" content="বাংলাদেশের পরিবারের পরিচর্যাকারীদের জন্য বাংলা-প্রথম স্বাস্থ্য নথি, প্রেসক্রিপশন পর্যালোচনা, ওষুধের সময়সূচি এবং স্বাস্থ্য টাইমলাইন ওয়েব অ্যাপ।" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      // Runs before anything is drawn: applies the saved language and theme so the
+      // page never flashes the wrong one, and starts loading the signed-in account
+      // while the app's JavaScript is still downloading.
+      (function () {
+        var root = document.documentElement;
+        var query = new URLSearchParams(location.search);
+        var store = null;
+        try { store = window.localStorage; } catch (error) { /* storage blocked */ }
+        function saved(key) { return store ? store.getItem(key) : null; }
+        function cookie(name) {
+          var match = document.cookie.match('(?:^|; )' + name + '=([^;]*)');
+          return match ? match[1] : null;
+        }
+        var lang = saved('somoy_language') || query.get('lang') || cookie('somoy_lang');
+        var theme = saved('somoy_theme') || query.get('theme') || cookie('somoy_theme');
+        if (query.get('lang') || query.get('theme')) {
+          var expires = '; path=/; max-age=2592000; samesite=lax';
+          document.cookie = 'somoy_lang=' + (lang === 'en' ? 'en' : 'bn') + expires;
+          document.cookie = 'somoy_theme=' + (theme === 'dark' ? 'dark' : 'light') + expires;
+        }
+        if (lang === 'en') root.lang = 'en';
+        if (theme === 'dark') root.dataset.theme = 'dark';
+
+        var token = saved('somoy_access_token');
+        if (!token || !window.fetch) return;
+        var base = document.querySelector('meta[name="somoy-api-base"]').content
+          || (['127.0.0.1', 'localhost'].indexOf(location.hostname) >= 0 && location.port !== '8000' ? 'http://127.0.0.1:8000' : '');
+        var response = fetch(base + '/api/account?include_profiles=true', { headers: { Authorization: 'Bearer ' + token } });
+        response.catch(function () { /* the app reports errors when it reads this */ });
+        window.__somoyEarlyAccount = { token: token, response: response };
+      })();
+    </script>
+    <link rel="preload" href="/assets/css/app.css" as="style" />
+    <link rel="modulepreload" href="/assets/js/app.js" />
+    <link rel="modulepreload" href="/assets/js/components/ui.js" />
+    <link rel="modulepreload" href="/assets/js/api/client.js" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@500;600;700&family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      onload="this.onload=null;this.rel='stylesheet'"
+    />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@500;600;700&family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
+    <link rel="stylesheet" href="/assets/css/app.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">মূল অংশে যান / Skip to main content</a>
+    <div id="app" class="app-root">
+      <div class="boot-loader" role="status" aria-live="polite">
+        <span class="boot-text" id="boot-text">সময় · লোড হচ্ছে...</span>
+      </div>
+    </div>
+    <script>
+      if (document.documentElement.lang === 'en') document.getElementById('boot-text').textContent = 'SOMOY · Loading...';
+    </script>
+    <div id="modal-root"></div>
+    <div id="toast-root" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
+    <div id="sr-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+    <script type="module" src="/assets/js/app.js"></script>
+  </body>
+</html>
