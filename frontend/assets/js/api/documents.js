@@ -205,6 +205,24 @@ export function filterDocuments(records, { query = '', type = 'all', status = 'a
     .sort((a, b) => (sort === 'oldest' ? 1 : -1) * a.documentDate.localeCompare(b.documentDate));
 }
 
+// Turns one assistant reply from the server into the lines, sources and links the chat shows.
+function assistantAnswer(data, language) {
+  return {
+    lines: [data.general_information, data.message, ...data.entries.map(entry => {
+      const heading = [entry.label, entry.value].filter(Boolean).join(': ');
+      const dose = entry.dosage && entry.dosage !== entry.value
+        ? `${language === 'bn' ? 'প্রেসক্রিপশনে লেখা ডোজ' : 'Recorded dose'}: ${entry.dosage}` : '';
+      return [heading, dose, entry.detail, entry.meal_instruction, entry.duration, entry.comparison, entry.explanation]
+        .filter(Boolean).join(' · ');
+    }),
+    ...data.doctor_questions].filter(Boolean),
+    references: data.guidance_sources || [],
+    citations: [...new Map(data.entries.map(entry => [entry.record_id, {
+      docId: entry.record_id, type: entry.kind, title: entry.label, date: entry.recorded_on,
+    }])).values()],
+  };
+}
+
 export const documents = {
   clearPrivateData() {
     for (const key of previews.keys()) documents.clearEphemeralPreview(key);
@@ -329,21 +347,25 @@ export const documents = {
       })),
     };
   },
-  async queryAssistant(id, question, language) {
-    const data = await request(`${profilePath(id)}/assistant`, { method: 'POST', body: { question, language } });
+  async queryAssistant(id, question, language, chatId = null) {
+    const body = chatId ? { question, language, chat_id: chatId } : { question, language };
+    const data = await request(`${profilePath(id)}/assistant`, { method: 'POST', body });
+    return { answer: assistantAnswer(data, language), chat: data.chat };
+  },
+  async listAssistantChats(id) {
+    const { chats } = await request(`${profilePath(id)}/assistant/chats`, { fresh: true });
+    return chats;
+  },
+  async getAssistantChat(id, chatId) {
+    const chat = await request(`${profilePath(id)}/assistant/chats/${encodeURIComponent(chatId)}`, { fresh: true });
     return {
-      lines: [data.general_information, data.message, ...data.entries.map(entry => {
-        const heading = [entry.label, entry.value].filter(Boolean).join(': ');
-        const dose = entry.dosage && entry.dosage !== entry.value
-          ? `${language === 'bn' ? 'প্রেসক্রিপশনে লেখা ডোজ' : 'Recorded dose'}: ${entry.dosage}` : '';
-        return [heading, dose, entry.detail, entry.meal_instruction, entry.duration, entry.comparison, entry.explanation]
-          .filter(Boolean).join(' · ');
-      }),
-      ...data.doctor_questions].filter(Boolean),
-      references: data.guidance_sources || [],
-      citations: [...new Map(data.entries.map(entry => [entry.record_id, {
-        docId: entry.record_id, type: entry.kind, title: entry.label, date: entry.recorded_on,
-      }])).values()],
+      ...chat,
+      messages: chat.messages.map(message => (message.role === 'user'
+        ? { role: 'user', lines: [message.text] }
+        : { role: 'assistant', ...assistantAnswer(message.reply, message.language) })),
     };
+  },
+  async deleteAssistantChat(id, chatId) {
+    await request(`${profilePath(id)}/assistant/chats/${encodeURIComponent(chatId)}`, { method: 'DELETE' });
   },
 };

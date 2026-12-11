@@ -150,6 +150,14 @@ setInterval(renewSession, 60 * 60 * 1000);
 
 function clearSession() {
   cache.clear();
+  // Assistant chats hold health details: never leave them behind after sign-out.
+  try {
+    for (const key of Object.keys(window.sessionStorage)) {
+      if (key.startsWith('somoy_assistant_chat')) window.sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore restricted sessionStorage
+  }
   storage.removeItem(tokenKey);
   storage.removeItem(userKey);
   account = null;

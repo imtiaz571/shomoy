@@ -32,6 +32,7 @@ const ICON_PATHS = {
   chevronLeft: '<polyline points="15 18 9 12 15 6"/>',
   chevronRight: '<polyline points="9 18 15 12 9 6"/>',
   chevronDown: '<polyline points="6 9 12 15 18 9"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2.5"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>',
@@ -1062,21 +1063,12 @@ export function renderWorkspaceShell({ ctx, route, content }) {
   }
   mainChildren.push(content);
 
-  const mainClassForRoute = (nextRoute) => {
-    const isWide =
-      nextRoute.name.startsWith('report-') ||
-      nextRoute.name.startsWith('rx-') ||
-      nextRoute.name === 'documents' ||
-      nextRoute.name === 'timeline' ||
-      nextRoute.name === 'assistant';
-    return `workspace-main${nextRoute.name === 'dashboard' ? ' workspace-main-dashboard' : isWide ? ' workspace-main-wide' : ''}`;
-  };
 
   const main = el(
     'main',
     {
       id: 'main-content',
-      className: mainClassForRoute(route),
+      className: 'workspace-main',
       tabindex: '-1',
     },
     ...mainChildren
@@ -1177,7 +1169,7 @@ export function renderWorkspaceShell({ ctx, route, content }) {
   const shell = el(
     'div',
     {
-      className: `workspace-shell${route.name === 'dashboard' ? ' workspace-shell-dashboard' : ''}`,
+      className: 'workspace-shell',
       'data-shell-lang': lang,
       'data-shell-theme': theme,
       'data-shell-member': activeMember?.id || '',
@@ -1191,8 +1183,7 @@ export function renderWorkspaceShell({ ctx, route, content }) {
    * so the floating dock stays mounted across tab switches & screen pushes.
    */
   /** @type {any} */ (shell).updateRoute = (nextRoute, nextContent, transitionClass = 'screen-enter-tab') => {
-    shell.classList.toggle('workspace-shell-dashboard', nextRoute.name === 'dashboard');
-    main.className = mainClassForRoute(nextRoute);
+    main.className = 'workspace-main';
     main.innerHTML = '';
     if (isReadOnly) {
       main.appendChild(createReadOnlyBanner(lang));
