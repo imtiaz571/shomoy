@@ -5,14 +5,13 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from ..processing.prescription_handwriting import GeminiUnavailable, generate_gemini
-from ..safety.ai_guardrails import CARE_REQUEST
 from ..safety.confirmation_gate import CONFIRMED, review_status
+from .care_guidance import guidance_answer, guidance_topic
 from .report_analysis import TERMS, analyze_line, comparable_label
 
 
 COPY = {
     "en": {
-        "refusal": "Ask your doctor about diagnosis or changes to medicines. I can show what your confirmed records say or help you prepare questions for your visit.",
         "missing": "I couldn’t find an answer in this profile’s confirmed records. Try a test or medicine name, or ask what to discuss with your doctor.",
         "found": "Here’s what the confirmed records say.",
         "doctor": "You can take these questions to your doctor.",
@@ -24,7 +23,6 @@ COPY = {
         ],
     },
     "bn": {
-        "refusal": "রোগ নির্ণয় বা ওষুধ বদলানোর বিষয়ে চিকিৎসকের সঙ্গে কথা বলুন। যাচাই করা নথি দেখাতে বা চিকিৎসকের জন্য প্রশ্ন তৈরি করতে সাহায্য করতে পারি।",
         "missing": "এই প্রোফাইলের যাচাই করা নথিতে উত্তর খুঁজে পাইনি। পরীক্ষা বা ওষুধের নাম লিখুন, অথবা চিকিৎসকের কাছে কী জিজ্ঞেস করবেন তা জানতে চান।",
         "found": "যাচাই করা নথিতে যা লেখা আছে।",
         "doctor": "চিকিৎসকের কাছে এই প্রশ্নগুলো নিয়ে যেতে পারেন।",
@@ -43,9 +41,13 @@ MEDICINES = re.compile(r"\b(?:confirmed|prescribed|listed) medicines\b|\b(?:list
 LATEST = re.compile(r"\b(?:latest|last|recent) (?:lab |test )?(?:results|report)\b|সর্বশেষ (?:রিপোর্ট|ফলাফল|পরীক্ষা)")
 
 
-def mentions(question, label):
+def mentions(question, label, kind="report"):
     normalized = comparable_label(label)
     aliases = next((aliases for aliases, *_ in TERMS if normalized in aliases), (normalized,))
+    if kind == "prescription":
+        brand = re.sub(r"\s+\d+(?:[.,]\d+)?\s*(?:µg|mcg|mg|g|ml|iu|%)$", "", normalized).strip()
+        if brand != normalized and len(brand) > 2:
+            aliases = (*aliases, brand)
     return any(re.search(r"(?<!\w)" + re.escape(alias) + r"(?!\w)", question) for alias in aliases if alias)
 
 
@@ -86,8 +88,9 @@ def answer_records(question, language, records, route=None):
     question = comparable_label(question)
     reply = {"message": copy["missing"], "entries": [], "doctor_questions": []}
     intent, labels = route or (None, set())
-    if CARE_REQUEST.search(question) or intent == "care":
-        return {**reply, "message": copy["refusal"]}
+    topic = guidance_topic(question)
+    if topic in {"emergency", "consultation", "care"} or (intent == "care" and topic != "medicine"):
+        return {**reply, **guidance_answer(language, topic or "care")}
     if DOCTOR.search(question) or intent == "doctor":
         return {**reply, "message": copy["doctor"], "doctor_questions": copy["prompts"]}
     if intent == "help":
@@ -100,27 +103,30 @@ def answer_records(question, language, records, route=None):
         if review_status(record) != CONFIRMED:
             continue
         kind = record.get("kind", "report")
-        if ((outside or latest) and kind != "report") or (medicines and kind != "prescription"):
+        if ((outside or latest) and kind != "report") or ((medicines or topic == "medicine") and kind != "prescription"):
             continue
         review = record["review"]
         for line in review["lines"]:
             if not (outside or medicines or latest or (intent == "lookup" and line["label"][:160] in labels)
-                    or mentions(question, line["label"])):
+                    or mentions(question, line["label"], kind)):
                 continue
             analysis = analyze_line(line) if kind == "report" else {}
             if outside and analysis.get("range_status") not in ("above", "below"):
                 continue
             reply["entries"].append({
                 "record_id": str(record["_id"]), "recorded_on": review["recorded_on"],
-                "kind": kind, "label": line["label"], "value": line["value"],
+                "kind": kind, "label": line["label"], "value": line.get("value", ""),
+                "dosage": line.get("dosage", ""), "duration": line.get("duration", ""),
                 "detail": line.get("detail", ""), "meal_instruction": line.get("meal_instruction", ""),
                 "comparison": analysis.get("comparison", {}).get(language),
                 "explanation": (analysis.get("description") or {}).get(language),
             })
             if len(reply["entries"]) == 12:
                 break
-        if (reply["entries"] and latest) or len(reply["entries"]) == 12:
+        if (reply["entries"] and (latest or topic == "medicine")) or len(reply["entries"]) == 12:
             break
+    if topic == "medicine":
+        return {**reply, **guidance_answer(language, topic, has_record=bool(reply["entries"]), question=question)}
     if reply["entries"]:
         reply["message"] = copy["found"]
     return reply
