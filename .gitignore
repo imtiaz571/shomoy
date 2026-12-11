@@ -7,7 +7,6 @@
 /public/
 node_modules/
 /frontend/assets/ocr/
-/frontend/assets/vendor/
 venv/
 __pycache__/
 .pytest_cache/
