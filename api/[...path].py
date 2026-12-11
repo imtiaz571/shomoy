@@ -9,7 +9,7 @@ async def app(scope, receive, send):
     if scope["type"] == "http" and scope["path"] == "/api/backend":
         query = parse_qsl(scope["query_string"].decode("ascii"), keep_blank_values=True)
         path = next((value for key, value in query if key == "__somoy_api_path"), "")
-        if path.startswith(("auth/", "profiles/")):
+        if path in {"account", "profiles", "medicine-summary"} or path.startswith(("auth/", "profiles/", "reminders/")):
             scope = {
                 **scope,
                 "path": f"/api/{path}",
