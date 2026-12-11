@@ -11,9 +11,10 @@
       "runtime": "vercel-php@0.9.0",
       "excludeFiles": "{backend/**,frontend/assets/**,node_modules/**,public/**}"
     },
-    "api/**/*.py": {
+    "api/index.php": {
+      "runtime": "vercel-php@0.9.0",
       "maxDuration": 60,
-      "excludeFiles": "{frontend/**,public/**}"
+      "excludeFiles": "{frontend/**,public/**,node_modules/**,scripts/**}"
     }
   },
   "redirects": [
@@ -102,11 +103,11 @@
     },
     {
       "source": "/api/:area(auth|profiles|reminders)/:path+",
-      "destination": "/api/backend?__somoy_api_path=:area/:path+"
+      "destination": "/api/index.php?__somoy_api_path=:area/:path+"
     },
     {
       "source": "/api/:route(account|profiles|medicine-summary)",
-      "destination": "/api/backend?__somoy_api_path=:route"
+      "destination": "/api/index.php?__somoy_api_path=:route"
     }
   ],
   "headers": [
