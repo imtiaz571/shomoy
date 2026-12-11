@@ -1,39 +1,158 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "node -e \"require('node:fs').cpSync('frontend/assets', 'public/frontend/assets', { recursive: true })\" && npm run prepare:ocr -- public/frontend/assets/ocr && npm run prepare:timeline -- public/frontend/assets/vendor",
-  "outputDirectory": "public",
-  "headers": [
-    { "source": "/assets/images/:path+", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }] }
+  "regions": [
+    "sin1"
   ],
+  "buildCommand": "node scripts/build-site.cjs && npm run prepare:ocr -- public/frontend/assets/ocr",
+  "outputDirectory": "public",
   "functions": {
     "api/site.php": {
       "runtime": "vercel-php@0.9.0",
       "excludeFiles": "{backend/**,frontend/assets/**,node_modules/**,public/**}"
     },
     "api/**/*.py": {
+      "maxDuration": 60,
       "excludeFiles": "{frontend/**,public/**}"
     }
   },
   "redirects": [
-    { "source": "/index.php", "destination": "/", "permanent": true },
-    { "source": "/frontend/index.php", "destination": "/", "permanent": true },
-    { "source": "/frontend/:page(dashboard|timeline|medicines).php", "destination": "/:page", "permanent": true },
-    { "source": "/frontend/profile.php", "destination": "/records", "permanent": true },
-    { "source": "/frontend/upload-report.php", "destination": "/reports/upload", "permanent": true },
-    { "source": "/frontend/upload-prescription.php", "destination": "/prescriptions/upload", "permanent": true },
-    { "source": "/frontend/report-view.php", "destination": "/records/view", "permanent": true },
-    { "source": "/frontend/ai-assistant.php", "destination": "/assistant", "permanent": true }
+    {
+      "source": "/members/:id([a-fA-F0-9]{24})/records",
+      "destination": "/documents?id=:id",
+      "permanent": true
+    },
+    {
+      "source": "/index.php",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/frontend/index.php",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/frontend/:page(dashboard|timeline|medicines).php",
+      "destination": "/:page",
+      "permanent": true
+    },
+    {
+      "source": "/frontend/:page(profile|report-view).php",
+      "destination": "/documents",
+      "permanent": true
+    },
+    {
+      "source": "/frontend/upload-report.php",
+      "destination": "/reports/upload",
+      "permanent": true
+    },
+    {
+      "source": "/frontend/upload-prescription.php",
+      "destination": "/prescriptions/upload",
+      "permanent": true
+    },
+    {
+      "source": "/frontend/ai-assistant.php",
+      "destination": "/assistant",
+      "permanent": true
+    },
+    {
+      "source": "/records/view",
+      "destination": "/documents",
+      "permanent": true
+    },
+    {
+      "source": "/records",
+      "destination": "/documents",
+      "permanent": true
+    },
+    {
+      "source": "/auth/:page(signin|reset)",
+      "destination": "/sign-in",
+      "permanent": true
+    },
+    {
+      "source": "/auth/register",
+      "destination": "/register",
+      "permanent": true
+    },
+    {
+      "source": "/app/:path*",
+      "destination": "/:path*",
+      "permanent": true
+    }
   ],
   "rewrites": [
-    { "source": "/", "destination": "/api/site.php?__somoy_page=index" },
-    { "source": "/:page(dashboard|timeline|medicines)", "destination": "/api/site.php?__somoy_page=:page" },
-    { "source": "/records", "destination": "/api/site.php?__somoy_page=profile" },
-    { "source": "/reports/upload", "destination": "/api/site.php?__somoy_page=upload-report" },
-    { "source": "/prescriptions/upload", "destination": "/api/site.php?__somoy_page=upload-prescription" },
-    { "source": "/records/view", "destination": "/api/site.php?__somoy_page=report-view" },
-    { "source": "/assistant", "destination": "/api/site.php?__somoy_page=ai-assistant" },
-    { "source": "/assets/:path+", "destination": "/frontend/assets/:path+" },
-    { "source": "/api/:area(auth|profiles)/:path+", "destination": "/api/backend?__somoy_api_path=:area/:path+" }
+    {
+      "source": "/:page(about|privacy|terms|sign-in|register|dashboard|documents|medicines|timeline|assistant|family|account|welcome)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/:kind(reports|prescriptions)/:rest+",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/assets/v/:build/:path+",
+      "destination": "/frontend/assets/:path+"
+    },
+    {
+      "source": "/assets/:path+",
+      "destination": "/frontend/assets/:path+"
+    },
+    {
+      "source": "/api/:area(auth|profiles|reminders)/:path+",
+      "destination": "/api/backend?__somoy_api_path=:area/:path+"
+    },
+    {
+      "source": "/api/:route(account|profiles|medicine-summary)",
+      "destination": "/api/backend?__somoy_api_path=:route"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/((?!api/|assets/).*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+        }
+      ]
+    },
+    {
+      "source": "/assets/ocr/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/assets/v/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/assets/((?!v/|ocr/).*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    }
   ]
 }
