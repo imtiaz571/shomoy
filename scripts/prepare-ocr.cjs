@@ -28,6 +28,8 @@ for (const name of ['pdf.min.mjs', 'pdf.worker.min.mjs']) {
   copy(`pdfjs-dist/legacy/build/${name}`, join('pdf', name));
 }
 copy('pdfjs-dist/LICENSE', join('pdf', 'LICENSE'));
+copy('pdf-lib/dist/pdf-lib.min.js', join('pdf', 'pdf-lib.min.js'));
+copy('pdf-lib/LICENSE.md', join('pdf', 'pdf-lib-license.md'));
 for (const directory of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) {
   cpSync(join('node_modules/pdfjs-dist', directory), join(pdfAssets, directory), { recursive: true });
 }
