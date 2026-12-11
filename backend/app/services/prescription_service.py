@@ -1,4 +1,5 @@
 import re
+from fractions import Fraction
 
 from ..processing.prescription_parser import BANGLA_DIGITS
 from ..safety.confirmation_gate import CONFIRMED, review_status
@@ -19,26 +20,56 @@ MEAL_LABELS = {
     "with_meal": {"bn": "খাবারের সাথে", "en": "With meal"},
 }
 
-SCHEDULE_3_RE = re.compile(
-    r"(?<![\d/])([0-9০-৯½]+(?:/[1-9০-৯]+)?)\s*[+\-]\s*([0-9০-৯½]+(?:/[1-9০-৯]+)?)\s*[+\-]\s*([0-9০-৯½]+(?:/[1-9০-৯]+)?)(?:\s*[+\-]\s*([0-9০-৯½]+(?:/[1-9০-৯]+)?))?(?![\d/])"
+PART = r"(?:\d(?:\.\d)?|\d/[2-4]|½|¼|¾)"
+SEP = r"[+\-–—‐−]"
+# A number followed by one of these is a course length ("1+0+1 - 7 days"), never a further dose.
+COURSE_UNIT = r"\s*(?:days?|d|weeks?|wks?|w|months?|mths?|mo|দিন|সপ্তাহ|মাস)(?![a-z])"
+DOSE_PATTERN_RE = re.compile(
+    rf"(?<![\d/.+\-])({PART})\s*({SEP})\s*({PART})\s*\2\s*({PART})(?:\s*\2\s*({PART})(?![\d/.]|{COURSE_UNIT}))?"
+    rf"(?![\d/.]|\s*{SEP}\s*(?!\d+(?:\.\d+)?{COURSE_UNIT})\d)",
+    re.IGNORECASE,
 )
+PATTERN_SLOTS = {3: ("morning", "noon", "night"), 4: ("morning", "noon", "evening", "night")}
+FRACTIONS = str.maketrans({"½": "1/2", "¼": "1/4", "¾": "3/4"})
 DURATION_RE = re.compile(
     r"(?:for\s+)?([0-9০-৯]+\s*(?:days?|weeks?|months?|দিন|সপ্তাহ|মাস)|চলবে|continue)",
     re.IGNORECASE,
 )
 
 
-def _is_nonzero(part: str) -> bool:
-    normalized = part.translate(BANGLA_DIGITS).strip()
-    if normalized == "½":
-        return True
-    if "/" in normalized:
-        num = normalized.split("/", 1)[0]
-        return num.isdigit() and int(num) > 0
+def parse_dose_pattern(text: str) -> dict | None:
+    """Parse a positional dose pattern such as 1+0+1 (morning, noon, night) or 1+1+1+1."""
+    matches = list(DOSE_PATTERN_RE.finditer((text or "").translate(BANGLA_DIGITS)))
+    if len(matches) != 1:
+        return None
+    parts = [part for part in (matches[0][1], matches[0][3], matches[0][4], matches[0][5]) if part is not None]
     try:
-        return float(normalized) > 0
-    except ValueError:
-        return False
+        amounts = [Fraction(part.translate(FRACTIONS)) for part in parts]
+    except (ValueError, ZeroDivisionError):
+        return None
+    if any(amount > 4 for amount in amounts) or not any(amount > 0 for amount in amounts):
+        return None
+    names = PATTERN_SLOTS[len(amounts)]
+    return {
+        "pattern": "+".join(_amount_text(amount) for amount in amounts),
+        "quantities": {name: _amount_text(amount) for name, amount in zip(names, amounts) if amount > 0},
+    }
+
+
+def _amount_text(amount: Fraction) -> str:
+    """Write halves below one as 1/2 but 1.5 as a decimal, so the text parses back to the same pattern."""
+    if amount.denominator == 1 or amount < 1:
+        return str(amount)
+    return str(float(amount)) if (amount * 10).denominator == 1 else str(amount)
+
+
+def scheduled_quantities(text: str) -> dict[str, str]:
+    """Return the units written in a single, valid positional schedule."""
+    return (parse_dose_pattern(text) or {}).get("quantities", {})
+
+
+def dose_pattern_text(text: str) -> str:
+    return (parse_dose_pattern(text) or {}).get("pattern", "")
 
 
 def _extract_slots(text: str) -> list[str]:
@@ -48,16 +79,8 @@ def _extract_slots(text: str) -> list[str]:
         if slot not in slots:
             slots.append(slot)
 
-    if match := SCHEDULE_3_RE.search(text):
-        parts = [group for group in match.groups() if group is not None]
-        if len(parts) == 3:
-            slot_names = ("morning", "noon", "night")
-        else:
-            slot_names = ("morning", "noon", "evening", "night")
-        for slot_name, part in zip(slot_names, parts):
-            if _is_nonzero(part):
-                add(slot_name)
-        return slots
+    if DOSE_PATTERN_RE.search(text.translate(BANGLA_DIGITS)):
+        return list(scheduled_quantities(text))
 
     lowered = text.casefold()
     if re.search(r"\b(?:qds|qid|4\s*times)\b|দিনে\s*[৪4]\s*বার", lowered):
@@ -90,17 +113,17 @@ def _extract_meal_instruction(text: str) -> str | None:
     lowered = text.casefold()
     if re.search(
         r"\b(?:before\s+(?:meal|meals|food|breakfast|lunch|dinner)|empty\s+stomach|ac)\b|"
-        r"খাবার\s*আগে|খাওয়ার\s*আগে|খাওয়ার\s*আগে|খাবারের\s*আগে|খালি\s*পেটে",
+        r"(?:খাবার(?:ের)?|খাওয়ার|খাওয়ার)\s*(?:\d+\s*(?:মিনিট|ঘণ্টা|ঘন্টা)\s*)?আগে|খালি\s*পেটে",
         lowered,
     ):
         return "before_meal"
     if re.search(
         r"\b(?:after\s+(?:meal|meals|food|breakfast|lunch|dinner)|pc)\b|"
-        r"খাবার(?:ের)?\s*পর(?:ে)?|খাওয়ার\s*পর(?:ে)?|খাওয়ার\s*পর(?:ে)?|ভরা\s*পেটে",
+        r"(?:খাবার(?:ের)?|খাওয়ার|খাওয়ার)\s*(?:\d+\s*(?:মিনিট|ঘণ্টা|ঘন্টা)\s*)?পর(?:ে)?|ভরা\s*পেটে",
         lowered,
     ):
         return "after_meal"
-    if re.search(r"\b(?:with\s+(?:meal|food)|during\s+meal)\b|খাবার(?:ের)?\s*(?:সাথে|সঙ্গে)", lowered):
+    if re.search(r"\b(?:with\s+(?:meals?|food|breakfast|lunch|dinner)|during\s+meals?)\b|খাবার(?:ের)?\s*(?:সাথে|সঙ্গে)", lowered):
         return "with_meal"
     return None
 
@@ -112,12 +135,12 @@ def _extract_duration(text: str) -> str | None:
 
 def analyze_prescription_line(line: dict) -> dict:
     """Structure a confirmed prescription row without altering confirmed text."""
-    combined = " ".join(part for part in (line.get("detail", ""), line.get("value", "")) if part).strip()
+    combined = " ".join(part for part in (line.get("detail", ""), line.get("dosage", ""), line.get("value", "")) if part).strip()
     slots = _extract_slots(combined)
     meal_instruction = (
         _extract_meal_instruction(line.get("meal_instruction") or "") or _extract_meal_instruction(combined)
     )
-    duration = _extract_duration(line.get("detail", ""))
+    duration = _extract_duration(line.get("duration") or line.get("detail", ""))
 
     en_parts = [SLOT_LABELS[slot]["en"] for slot in slots]
     bn_parts = [SLOT_LABELS[slot]["bn"] for slot in slots]
@@ -138,6 +161,7 @@ def analyze_prescription_line(line: dict) -> dict:
     return {
         **line,
         "slots": slots,
+        "quantities": scheduled_quantities(combined),
         "meal_instruction": meal_instruction,
         "duration": duration,
         "summary": {"bn": summary_bn, "en": summary_en},
