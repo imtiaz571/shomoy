@@ -8,14 +8,15 @@ DOSE = re.compile(
     r"(?:^|(?<=[\s(/]))\d+(?:[./]\d+)?\s*(?P<unit>mcg|[µμ]g|mg|g|ml|iu|units?|tablets?|tabs?|capsules?|caps?|drops?|"
     r"মি\.?গ্রা\.?|মিলিগ্রাম|মিলি|ট্যাবলেট|ক্যাপসুল|ফোঁটা)(?!\w)", re.IGNORECASE,
 )
+QUANTITY = r"(?:\d{1,2}(?:[./]\d{1,2})?|½)"
 TIMING = re.compile(
-    r"(?<!\w)(?:\d{1,2}\s*[+–-]\s*\d{1,2}\s*[+–-]\s*\d{1,2}|(?:once|twice|three times|\d+ times)\s+(?:a day|daily)|"
+    rf"(?<![\w./+])(?:{QUANTITY}(?:\s*[+–-]\s*{QUANTITY}){{2,3}}(?![./+])|(?:once|twice|three times|\d+ times)\s+(?:a day|daily)|"
     r"(?:every|each)\s+(?:morning|evening|night|\d+ hours?)|morning|noon|afternoon|evening|"
     r"at bedtime|as needed|daily|সকাল(?:ে)?|দুপুর(?:ে)?|সন্ধ্যা(?:য়)?|রাত(?:ে)?)(?!\w)", re.IGNORECASE,
 )
 MEAL = re.compile(
-    r"(?<!\w)(?:(?:before|after|with)\s+(?:a\s+)?(?:food|meals?|breakfast|lunch|dinner)|"
-    r"on an empty stomach|খাবার(?:ের)?\s+(?:আগে|পরে|সাথে|সঙ্গে)|খাওয়ার\s+(?:আগে|পরে)|খালি পেটে)(?!\w)",
+    r"(?<!\w)(?:(?:\d+\s*(?:mins?|minutes?|hours?)\s+)?(?:before|after|with)\s+(?:a\s+)?(?:food|meals?|breakfast|lunch|dinner)|"
+    r"on an empty stomach|(?:খাবার(?:ের)?|খাওয়ার)\s+(?:\d+\s*(?:মিনিট|ঘণ্টা)\s+)?(?:আগে|পরে|সাথে|সঙ্গে)|খালি পেটে)(?!\w)",
     re.IGNORECASE,
 )
 MEDICINE_LABEL = re.compile(r"^(?:medicine|drug|ওষুধ)\s*:\s*", re.IGNORECASE)
@@ -28,6 +29,7 @@ NUMBERING = re.compile(r"^\d+[.)]\s+")
 BULLET = re.compile(r"^[-–—•]\s+")
 INSTRUCTION_PREFIX = re.compile(r"^\(?\s*")
 METADATA = re.compile(r"^(?:patient|doctor|clinic|hospital|date|age|weight|diagnosis|advice|signature)\b", re.IGNORECASE)
+DURATION = re.compile(r"\b(?:for\s+)?\d{1,3}\s*(?:days?|weeks?|months?|দিন|সপ্তাহ|মাস)(?!\w)", re.IGNORECASE)
 
 
 def suggested_prescription_rows(text: str) -> list[dict[str, str]]:
@@ -48,20 +50,24 @@ def suggested_prescription_rows(text: str) -> list[dict[str, str]]:
         instructions_start = dose.end() if dose else 0
         timing = TIMING.search(line, instructions_start)
         meal = MEAL.search(line, instructions_start)
+        duration = DURATION.search(line, instructions_start)
         continuation_start = INSTRUCTION_PREFIX.match(line).end()
         if previous is not None and not label and not form and not dose and (
             (timing and timing.start() == continuation_start) or (meal and meal.start() == continuation_start)
+            or (duration and duration.start() == continuation_start)
         ):
             if timing and not previous["detail"]:
                 previous["detail"] = timing.group()
             if meal and not previous["meal_instruction"]:
                 previous["meal_instruction"] = meal.group()
+            if duration and not previous.get("duration"):
+                previous["duration"] = duration.group()
             continue
         previous = None
         if not (label or form or dose or timing):
             continue
 
-        markers = [match.start() for match in (dose, timing, meal) if match]
+        markers = [match.start() for match in (dose, timing, meal, duration) if match]
         name = line[:min(markers, default=len(line))]
         if strength := UNPARSED_STRENGTH.search(name):
             name = name[:strength.start()]
@@ -93,6 +99,8 @@ def suggested_prescription_rows(text: str) -> list[dict[str, str]]:
             "detail": timing_text if len(timing_text) <= 250 else "",
             "meal_instruction": meal.group() if meal else "",
         }
+        if duration:
+            previous["duration"] = duration.group()
         rows.append(previous)
         if len(rows) == 100:
             break
