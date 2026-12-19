@@ -1,5 +1,5 @@
 /**
- * Shared Accessible UI Primitives, Icons, Shells & Modal Manager for SOMOY
+ * Shared Accessible UI Primitives, Icons, Shells & Modal Manager for SHOMOY
  */
 
 import { DHAKA_TZ, el, shiftIsoDate } from '../lib/utils.js';
@@ -7,8 +7,8 @@ import { getRelationshipDisplay, t } from '../i18n/index.js';
 import { navigate, routeHref } from '../router.js';
 
 const ICON_PATHS = {
-  dashboard: '<circle cx="12" cy="12" r="8.5"/>',
-  dashboardFilled: '<circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/>',
+  dashboard: '<path d="M3 10l9-7 9 7v10H3Z"/><path d="M10 20v-7h4v7"/>',
+  dashboardFilled: '<path d="M3 10l9-7 9 7v10h-7v-7h-4v7H3Z" fill="currentColor"/>',
   documents: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>',
   medicines: '<path d="M10.5 20.5 3.5 13.5a4.95 4.95 0 1 1 7-7l7 7a4.95 4.95 0 0 1-7 7Z"/><line x1="8.5" y1="8.5" x2="15.5" y2="15.5"/>',
   medicinesFilled: '<path d="M10.5 20.5 3.5 13.5a4.95 4.95 0 1 1 7-7l7 7a4.95 4.95 0 0 1-7 7Z" fill="currentColor" stroke="currentColor" stroke-width="1.2"/><line x1="8.5" y1="8.5" x2="15.5" y2="15.5" stroke="var(--bg-surface)" stroke-width="2.1"/>',
@@ -19,6 +19,7 @@ const ICON_PATHS = {
   familyFilled: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" fill="currentColor" stroke="none"/><circle cx="9" cy="7" r="4.2" fill="currentColor" stroke="none"/><path d="M23 21v-2a4 4 0 0 0-3-3.87" stroke-width="2.2"/><path d="M16 3.13a4 4 0 0 1 0 7.75" stroke-width="2.2"/>',
   account: '<circle cx="12" cy="8" r="4"/><path d="M6 20v-1a6 6 0 0 1 12 0v1"/>',
   upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+  camera: '<path d="M4 8h3l1.6-2.4A1.5 1.5 0 0 1 9.9 5h4.2a1.5 1.5 0 0 1 1.3.6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/>',
   search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
   menu: '<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>',
   close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
@@ -50,6 +51,26 @@ const ICON_PATHS = {
  * @param {string} name
  * @param {string} [extraClass]
  */
+/**
+ * "Take photo" for the Android app: a camera-only file input, so the phone opens its
+ * camera directly. Returns null on the web, where "Choose file" already offers the camera
+ * on phones. The photo goes through the same checks and review as any other upload.
+ */
+export function createTakePhotoButton(lang, { disabled = false, small = false, onFile }) {
+  if (!window.somoyAndroid) return null;
+  const input = el('input', {
+    type: 'file', accept: 'image/jpeg,image/png', className: 'sr-only', disabled, tabindex: '-1', 'aria-hidden': 'true',
+    onChange: (event) => {
+      const file = /** @type {HTMLInputElement} */ (event.target).files?.[0];
+      /** @type {HTMLInputElement} */ (event.target).value = '';
+      if (file) onFile(file);
+    },
+  });
+  input.setAttribute('capture', 'environment');
+  return el('button', { type: 'button', className: small ? 'btn btn-secondary btn-sm take-photo' : 'btn btn-primary take-photo', disabled, onClick: () => input.click() },
+    icon('camera', 'icon-sm'), t(lang, 'uploadTakePhoto'), input);
+}
+
 export function icon(name, extraClass = '') {
   const span = document.createElement('span');
   span.setAttribute('aria-hidden', 'true');
@@ -77,6 +98,8 @@ export function announce(message) {
  * @param {'info'|'error'} [variant]
  */
 export function showToast(message, variant = 'info') {
+  const mobileToast = document.querySelector('.somoy-app .phone > .toast');
+  if (mobileToast?.notify) return mobileToast.notify(message, variant);
   announce(message);
   const root = document.getElementById('toast-root');
   if (!root) return;
@@ -460,10 +483,12 @@ export function createWeekStrip({ selectedDate, todayDate, lang, onSelectDate })
   const weekdayFmt = new Intl.DateTimeFormat(locale, { timeZone: DHAKA_TZ, weekday: 'short' });
   const dayNumFmt = new Intl.DateTimeFormat(locale, { timeZone: DHAKA_TZ, day: '2-digit' });
 
-  // Fixed 7-day window ending on todayDate so the sliding black pill glides cleanly across days
+  // Keep the selected date visible when the day arrows go beyond the current week.
+  const weekEnd = selectedDate > todayDate ? selectedDate
+    : selectedDate < shiftIsoDate(todayDate, -6) ? shiftIsoDate(selectedDate, 6) : todayDate;
   const dates = [];
   for (let i = -6; i <= 0; i += 1) {
-    dates.push(shiftIsoDate(todayDate, i));
+    dates.push(shiftIsoDate(weekEnd, i));
   }
 
   const slidingPill = el('span', { className: 'week-active-pill', 'aria-hidden': 'true' });
@@ -484,11 +509,12 @@ export function createWeekStrip({ selectedDate, todayDate, lang, onSelectDate })
   function positionPill(iso, instant = false) {
     const activeBtn = btnMap.get(iso);
     if (!activeBtn) return;
-    const numEl = /** @type {HTMLElement|null} */ (activeBtn.querySelector('.week-day-num'));
+    const numEl = window.somoyAndroid ? activeBtn : /** @type {HTMLElement|null} */ (activeBtn.querySelector('.week-day-num'));
     if (!numEl) return;
     const stripRect = strip.getBoundingClientRect();
     const numRect = numEl.getBoundingClientRect();
     if (stripRect.width <= 0 || numRect.width <= 0) return;
+    if (window.somoyAndroid) slidingPill.style.height = `${numRect.height}px`;
 
     const x = numRect.left - stripRect.left;
     const y = numRect.top - stripRect.top;
@@ -572,9 +598,9 @@ export function createWeekStrip({ selectedDate, todayDate, lang, onSelectDate })
  */
 export function createDosePebbleButton({ status, medicineName, time, disabled, lang, onTake }) {
   const isTaken = status === 'taken';
-  const isSkipped = status === 'skipped';
+  const isSkipped = status === 'skipped' || status === 'missed';
   const label = status
-    ? `${t(lang, isTaken ? 'doseTaken' : 'doseSkipped')} ${medicineName} ${time}`
+    ? `${t(lang, isTaken ? 'doseTaken' : status === 'missed' ? 'doseMissed' : 'doseSkipped')} ${medicineName} ${time}`
     : `${t(lang, 'btnTakeDose')} ${medicineName} ${time}`;
 
   const btn = el(
@@ -688,7 +714,7 @@ export function createAtomsPebbleDoseCard({
   const sch = item.schedule;
   const status = item.log?.status || null;
   const isTaken = status === 'taken';
-  const isSkipped = status === 'skipped';
+  const isSkipped = status === 'skipped' || status === 'missed';
 
   const cornerClass = isTaken
     ? 'pebble-badge-taken'
@@ -703,7 +729,7 @@ export function createAtomsPebbleDoseCard({
   const statusTag = isTaken
     ? el('span', { className: 'state-tag state-confirmed' }, t(lang, 'doseTaken'))
     : isSkipped
-      ? el('span', { className: 'state-tag state-alert' }, t(lang, 'doseSkipped'))
+      ? el('span', { className: 'state-tag state-alert' }, t(lang, status === 'missed' ? 'doseMissed' : 'doseSkipped'))
       : item.snoozedUntil
         ? el('span', { className: 'state-tag state-warn' }, t(lang, 'doseSnoozed', { time: item.snoozedUntil }))
         : null;
@@ -743,10 +769,10 @@ export function createAtomsPebbleDoseCard({
             {
               type: 'button',
               className: 'btn btn-secondary btn-sm',
-              'aria-label': `${t(lang, 'btnNotTaken')} ${sch.medicineName} ${sch.time}. ${t(lang, 'btnSnoozeDose')}`,
+              'aria-label': `${t(lang, 'btnSnoozeDose')} · ${sch.medicineName} ${sch.time}`,
               onClick: onSnooze,
             },
-            t(lang, 'btnNotTaken')
+            t(lang, 'btnSnoozeDose')
           )
         );
       }
@@ -864,102 +890,6 @@ export function renderWorkspaceShell({ ctx, route, content }) {
   const isReadOnly = Boolean(activeMember) && activeMember.role !== 'owner';
   const pendingReviewCount = ctx.pendingReviewCount || 0;
 
-  function openMoreSheet() {
-    const go = (path) => {
-      closeModal();
-      navigate(path);
-    };
-
-    const sheetLinks = [
-      {
-        iconName: 'documents',
-        label: t(lang, 'navDocuments'),
-        badge: pendingReviewCount > 0 ? String(pendingReviewCount) : null,
-        onClick: () => go('/documents'),
-      },
-      {
-        iconName: 'plusCircle',
-        label: t(lang, 'actionAddPrescription'),
-        disabled: isReadOnly,
-        badge: null,
-        onClick: () => go('/prescriptions/upload'),
-      },
-      {
-        iconName: 'account',
-        label: t(lang, 'navAccount'),
-        badge: null,
-        onClick: () => go('/account'),
-      },
-    ];
-
-    const list = el(
-      'div',
-      { className: 'more-sheet-list' },
-      ...sheetLinks.map((item) =>
-        el(
-          'button',
-          {
-            type: 'button',
-            className: 'more-sheet-item',
-            disabled: Boolean(item.disabled),
-            onClick: item.onClick,
-          },
-          el('span', { className: 'more-sheet-item-left' }, icon(item.iconName), el('span', {}, item.label)),
-          item.badge
-            ? el('span', { className: 'atoms-count-badge' }, item.badge)
-            : icon('chevronRight', 'icon-sm')
-        )
-      )
-    );
-
-    const prefsRow = el(
-      'div',
-      { className: 'more-sheet-prefs' },
-      el(
-        'button',
-        {
-          type: 'button',
-          className: 'btn btn-secondary btn-sm',
-          'aria-label': t(lang, 'langSwitchAria'),
-          onClick: async () => {
-            closeModal();
-            await ctx.toggleLang();
-          },
-        },
-        icon('globe', 'icon-sm'),
-        t(lang, 'langSwitchTo')
-      ),
-      el(
-        'button',
-        {
-          type: 'button',
-          className: 'btn btn-secondary btn-sm',
-          'aria-label': t(lang, 'themeToggleAria'),
-          onClick: async () => {
-            closeModal();
-            await ctx.toggleTheme();
-          },
-        },
-        icon(theme === 'dark' ? 'sun' : 'moon', 'icon-sm'),
-        t(lang, theme === 'dark' ? 'themeToLight' : 'themeToDark')
-      ),
-      el(
-        'a',
-        {
-          className: 'btn btn-ghost btn-sm',
-          href: routeHref('/'),
-          onClick: () => closeModal(),
-        },
-        t(lang, 'navPublicSite')
-      )
-    );
-
-    openModal({
-      title: t(lang, 'brandFull'),
-      content: [list, prefsRow],
-    });
-  }
-
   // Active member switcher beside the dashboard wordmark.
   const memberSelect = el('select', {
     id: 'workspace-member-select',
@@ -1018,8 +948,8 @@ export function renderWorkspaceShell({ ctx, route, content }) {
             {
               type: 'button',
               className: `member-avatar-pebble ${isReadOnly ? 'is-viewer' : ''}`,
-              'aria-label': lang === 'bn' ? 'অ্যাকাউন্ট ও আরও অপশন খুলুন' : 'Open menu, documents and account',
-              onClick: openMoreSheet,
+              'aria-label': t(lang, 'navFamily'),
+              onClick: () => navigate('/family'),
             },
             initials || 'SM'
           ),
@@ -1030,28 +960,14 @@ export function renderWorkspaceShell({ ctx, route, content }) {
       el(
         'div',
         { className: 'topbar-actions' },
-        el(
-          'button',
-          {
-            type: 'button',
-            className: 'atoms-icon-circle',
-            'aria-label': lang === 'bn' ? 'নথিপত্র ও সেটিংস' : 'Documents and settings',
-            onClick: openMoreSheet,
-          },
-          icon('moreHorizontal', 'icon-sm')
-        ),
-        activeMember && el(
-          'button',
-          {
-            type: 'button',
-            className: 'btn-atoms-cta',
-            'aria-label': t(lang, 'actionAddReport'),
-            disabled: isReadOnly,
-            onClick: () => navigate('/reports/upload'),
-          },
-          icon('plusCircle', 'icon-sm'),
-          el('span', {}, t(lang, 'actionAddReport'))
-        )
+        activeMember && el('a', {
+          className: 'btn btn-secondary btn-sm documents-link', href: routeHref('/documents'),
+        }, icon('documents', 'icon-sm'), t(lang, 'navDocuments'),
+          el('span', { id: 'tab-pending-badge', className: 'atoms-dock-badge', hidden: pendingReviewCount <= 0 },
+            String(pendingReviewCount))),
+        el('a', { className: 'btn btn-secondary btn-sm account-link', href: routeHref('/account'),
+          'aria-label': t(lang, 'navAccount') },
+          icon('account', 'icon-sm'), lang === 'bn' ? 'অ্যাকাউন্ট' : 'Account')
       )
     )
   );
@@ -1080,14 +996,14 @@ export function renderWorkspaceShell({ ctx, route, content }) {
       path: '/dashboard',
       iconIdle: 'dashboard',
       iconActive: 'dashboardFilled',
-      label: t(lang, 'navDashboard'),
+      label: window.somoyAndroid ? (lang === 'bn' ? 'হোম' : 'Home') : t(lang, 'navDashboard'),
     },
     {
       key: 'medicines',
       path: '/medicines',
       iconIdle: 'medicines',
       iconActive: 'medicinesFilled',
-      label: lang === 'bn' ? 'ওষুধ' : 'Medicines',
+      label: lang === 'bn' ? 'ওষুধ' : window.somoyAndroid ? 'Meds' : 'Medicines',
     },
     {
       key: 'assistant',
@@ -1109,7 +1025,6 @@ export function renderWorkspaceShell({ ctx, route, content }) {
       iconIdle: 'family',
       iconActive: 'familyFilled',
       label: lang === 'bn' ? 'পরিবার' : 'Family',
-      showPendingBadge: true,
     },
   ];
 
@@ -1144,21 +1059,6 @@ export function renderWorkspaceShell({ ctx, route, content }) {
           'span',
           { className: 'atoms-dock-icon-wrap' },
           icon(active ? item.iconActive : item.iconIdle),
-          item.showPendingBadge
-            ? el(
-                'span',
-                {
-                  id: 'tab-pending-badge',
-                  className: 'atoms-dock-badge',
-                  hidden: pendingReviewCount <= 0,
-                  'aria-label':
-                    lang === 'bn'
-                      ? `${pendingReviewCount}টি খসড়া পর্যালোচনার অপেক্ষায়`
-                      : `${pendingReviewCount} pending reviews`,
-                },
-                String(pendingReviewCount)
-              )
-            : null
         ),
         el('span', { className: 'atoms-dock-label' }, item.label)
       );
