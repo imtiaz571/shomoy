@@ -122,7 +122,7 @@ function profile_routes(Router $r): void
             fail(422, 'The owner already has access.');
         }
         if (!c('users')->findOne(['_id' => new ObjectId($target)], ['_id' => 1])) {
-            fail(404, 'Check the SOMOY account ID and try again.');
+            fail(404, 'Check the SHOMOY account ID and try again.');
         }
         $scope = owned_active_filter($profile) + ['$or' => [['viewers' => $target], ['viewers.24' => ['$exists' => false]]]];
         if (!c('profiles')->updateOne($scope, ['$addToSet' => ['viewers' => $target]])['matched']) {
