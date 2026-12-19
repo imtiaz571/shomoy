@@ -5,9 +5,9 @@ namespace Somoy;
 
 use MongoDB\BSON\ObjectId;
 
-// A session lasts 30 days, and the app renews it while it is in use, so people who open SOMOY at least
-// once a month stay signed in.
-const SESSION_LIFETIME = 30 * 86400;
+// Fixed lifetime. Logout revokes this device without affecting other devices.
+const SESSION_LIFETIME = 7 * 86400;
+const SESSION_COOKIE = '__Host-shomoy';
 
 final class InvalidToken extends \Exception
 {
@@ -73,20 +73,26 @@ function jwt_decode(string $token, string $secret, array $require, ?string $audi
     return $payload;
 }
 
-function access_token(string $uid): string
-{
-    $now = time();
-    return jwt_encode(['sub' => $uid, 'iat' => $now, 'exp' => $now + SESSION_LIFETIME], Db::secret());
-}
-
-function session(array $user): array
+function session(array $user, Request $request): array
 {
     // The personal profile is created once per sign-in, not on every profile list.
     if (t($user['preferences'] ?? null)) {
         ensure_personal_profile($user, validated($user['preferences'], AccountPreferences()) ?? default_preferences());
     }
     $uid = (string)$user['_id'];
-    return ['access_token' => access_token($uid), 'user' => ['id' => $uid, 'name' => $user['name']]];
+    $token = bin2hex(random_bytes(32));
+    $secret = '';
+    $expiry = clock_now()->modify('+' . SESSION_LIFETIME . ' seconds');
+    if ($request->header('authorization') === 'Session cookie') {
+        $token = 'web.' . $token;
+        $secret = bin2hex(random_bytes(32));
+        session_cookie($secret);
+    }
+    c('sessions')->insertOne([
+        '_id' => hash('sha256', $token . $secret), 'user_id' => $uid,
+        'expires_at' => utc_ms($expiry),
+    ]);
+    return ['access_token' => $token, 'expires_at' => iso($expiry), 'user' => ['id' => $uid, 'name' => $user['name']]];
 }
 
 function bearer(Request $request): string
@@ -98,21 +104,37 @@ function bearer(Request $request): string
     return $m[1];
 }
 
-/** The signed-in account's id. */
-function owner(Request $request): string
+function session_cookie(string $secret): void
 {
-    static $cache = [];
+    setcookie(SESSION_COOKIE, $secret, [
+        'expires' => $secret === '' ? 1 : time() + SESSION_LIFETIME,
+        'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Strict',
+    ]);
+}
+
+// A web session requires both the HttpOnly cookie and the matching authorization header.
+function session_digest(Request $request): string
+{
     $token = bearer($request);
-    if (isset($cache[$token])) {
-        return $cache[$token];
-    }
-    try {
-        // The leeway absorbs clock differences between serverless instances, which would otherwise make a
-        // token issued a moment ago look issued in the future.
-        return $cache[$token] = jwt_decode($token, Db::secret(), ['sub', 'exp'], null, 60)['sub'];
-    } catch (InvalidToken) {
+    $secret = '';
+    if (preg_match('/^web\.[a-f0-9]{64}$/D', $token)) {
+        $secret = $_COOKIE[SESSION_COOKIE] ?? '';
+        if (!is_string($secret) || !preg_match('/^[a-f0-9]{64}$/D', $secret)) {
+            fail(401, 'Please sign in again.');
+        }
+    } elseif (!preg_match('/^[a-f0-9]{64}$/D', $token)) {
         fail(401, 'Please sign in again.');
     }
+    return hash('sha256', $token . $secret);
+}
+
+function owner(Request $request): string
+{
+    $session = c('sessions')->findOne(['_id' => session_digest($request), 'expires_at' => ['$gt' => utc_ms()]]);
+    if (!$session) {
+        fail(401, 'Please sign in again.');
+    }
+    return $session['user_id'];
 }
 
 // ---------------------------------------------------------------------------------------------
