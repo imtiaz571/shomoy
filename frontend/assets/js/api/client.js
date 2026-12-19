@@ -1,9 +1,30 @@
 import { getDhakaToday } from '../lib/utils.js';
 
-const storage = window.localStorage;
+// Public screens still work when a browser blocks persistent storage.
+function availableStorage(key) {
+  try {
+    const store = window[key];
+    store.setItem('somoy_probe', '1');
+    store.removeItem('somoy_probe');
+    return store;
+  } catch {
+    const memory = new Map();
+    return { getItem: k => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, v), removeItem: k => memory.delete(k) };
+  }
+}
+const storage = availableStorage('localStorage');
+const tabStorage = availableStorage('sessionStorage');
 const apiBase = document.querySelector('meta[name="somoy-api-base"]')?.content
   || (['127.0.0.1', 'localhost'].includes(location.hostname) && location.port !== '8000' ? 'http://127.0.0.1:8000' : '');
-const tokenKey = 'somoy_access_token';
+const cookieSession = location.protocol === 'https:' && new URL(apiBase || '/', location.href).origin === location.origin;
+// Only the public half of a cookie-bound session may survive closing the tab.
+const sessionStore = cookieSession ? storage : tabStorage;
+const tokenKey = 'somoy_session';
+let activeToken = sessionStore.getItem(tokenKey);
+if (storage.getItem('somoy_access_token')) {
+  storage.removeItem('somoy_access_token');
+  storage.removeItem('somoy_user');
+}
 const userKey = 'somoy_user';
 let account = null;
 let profiles = [];
@@ -30,7 +51,11 @@ export function request(path, options = {}) {
   const { method = 'GET', fresh = false } = options;
   if (method !== 'GET') {
     cache.clear();
-    return send(path, options).finally(clearCache);
+    return send(path, options).finally(clearCache).then(data => {
+      if (/\/reports(?:$|\?|\/[^/]+(?:\/confirm)?$)/.test(path)) notify();
+      if (path.startsWith('/api/profiles/')) window.somoyAndroid?.changed(path, method);
+      return data;
+    });
   }
   const hit = cache.get(path);
   if (!fresh && hit && Date.now() - hit.at < CACHE_MS) return hit.data.then(copyOf);
@@ -54,12 +79,17 @@ function copyOf(data) {
 function takeEarlyAccount() {
   const early = window.__somoyEarlyAccount;
   window.__somoyEarlyAccount = null;
-  return early && early.token === storage.getItem(tokenKey) ? early.response : null;
+  return early && early.token === sessionStore.getItem(tokenKey) ? early.response : null;
 }
 
 async function send(path, { method = 'GET', body, headers, early } = {}) {
   const outgoing = new Headers(headers);
-  const token = storage.getItem(tokenKey);
+  const token = activeToken;
+  if (token !== sessionStore.getItem(tokenKey)) {
+    resetTab();
+    throw new Error(copy('আবার সাইন ইন করুন।', 'Please sign in again.'));
+  }
+  if (cookieSession && path === '/api/auth/firebase-session') outgoing.set('Authorization', 'Session cookie');
   if (token && !path.startsWith('/api/auth/firebase-')) outgoing.set('Authorization', `Bearer ${token}`);
   if (body !== undefined && !(body instanceof Blob)) {
     outgoing.set('Content-Type', 'application/json');
@@ -68,13 +98,13 @@ async function send(path, { method = 'GET', body, headers, early } = {}) {
   const response = await (early || fetch(`${apiBase}${path}`, { method, body, headers: outgoing }));
   const json = response.headers.get('content-type')?.includes('application/json');
   const data = json ? await response.json() : await response.blob();
+  if (token !== activeToken || token !== sessionStore.getItem(tokenKey)) throw new Error(copy('সেশন বদলেছে।', 'Session changed.'));
   if (!response.ok) {
     const detail = data?.detail;
     const error = new Error(Array.isArray(detail) ? detail.map(item => item.msg).join('. ')
       : detail?.message || detail || `HTTP ${response.status}`);
-    if (token && response.status === 401 && !path.startsWith('/api/auth/firebase-') && storage.getItem(tokenKey) === token) {
+    if (token && response.status === 401 && !path.startsWith('/api/auth/firebase-') && sessionStore.getItem(tokenKey) === token) {
       clearSession();
-      workspace.clearPrivateData?.();
       notify();
     }
     error.status = response.status;
@@ -116,39 +146,61 @@ function preferences() {
   };
 }
 
-// Sessions last 30 days. Renewing one that is over a day old keeps anyone who uses the app signed in.
-// Sessions from before renewal existed carry no issue time, so they are renewed on first use.
-const RENEW_AFTER_MS = 24 * 60 * 60 * 1000;
-let renewing = null;
-
-function issuedAt(token) {
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    return typeof payload.iat === 'number' ? payload.iat * 1000 : 0;
-  } catch {
-    return 0;
+let expiryTimer;
+function expireOnTime() {
+  clearTimeout(expiryTimer);
+  if (!activeToken || activeToken !== sessionStore.getItem(tokenKey)) return;
+  const remaining = Date.parse(account?.expiresAt) - Date.now();
+  if (!Number.isFinite(remaining)) return;
+  if (remaining > 0) {
+    expiryTimer = setTimeout(expireOnTime, Math.min(remaining, 86400000));
+  } else {
+    clearSession();
+    notify();
   }
 }
 
-function renewSession() {
-  const token = storage.getItem(tokenKey);
-  if (!token || renewing || Date.now() - issuedAt(token) < RENEW_AFTER_MS) return renewing;
-  renewing = send('/api/auth/refresh', { method: 'POST' })
-    .then(({ access_token: next }) => {
-      // Skip it if the person signed out or in again while the request was out.
-      if (next && storage.getItem(tokenKey) === token) storage.setItem(tokenKey, next);
-    })
-    .catch(() => { /* A rejected session is cleared by send(); a network error is retried later. */ })
-    .finally(() => { renewing = null; });
-  return renewing;
+function resetTab() {
+  // Drop private UI and in-flight work without deleting another tab's new session.
+  document.getElementById('app')?.replaceChildren();
+  document.getElementById('modal-root')?.replaceChildren();
+  location.reload();
+}
+function reconcileSession() {
+  if (activeToken !== sessionStore.getItem(tokenKey)) resetTab();
+  else expireOnTime();
+}
+window.addEventListener('storage', event => {
+  if (event.key === tokenKey || event.key === null) {
+    reconcileSession();
+    return;
+  }
+  if (event.key === 'somoy_logout' && activeToken && event.newValue === account?.id) {
+    clearSession();
+    resetTab();
+  }
+});
+window.addEventListener('pageshow', reconcileSession);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) reconcileSession();
+});
+
+async function clearBrowserReminders() {
+  if (window.somoyAndroid || !navigator.serviceWorker) return;
+  const registration = await navigator.serviceWorker.getRegistration('/assets/js/reminders-worker.js');
+  if (!registration?.active?.scriptURL.endsWith('/assets/js/reminders-worker.js')) return;
+  const subscription = await registration.pushManager?.getSubscription();
+  const [unsubscribed] = await Promise.all([
+    subscription ? subscription.unsubscribe() : true,
+    registration.getNotifications?.().then(notices => notices.forEach(notice => notice.close())),
+  ]);
+  return unsubscribed;
 }
 
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') renewSession();
-});
-setInterval(renewSession, 60 * 60 * 1000);
-
 function clearSession() {
+  // Native reminder cleanup must never prevent clearing the signed-in UI.
+  let nativeCleared = true;
+  try { window.somoyAndroid?.clear(); } catch { nativeCleared = false; }
   cache.clear();
   // Assistant chats hold health details: never leave them behind after sign-out.
   try {
@@ -158,11 +210,15 @@ function clearSession() {
   } catch {
     // Ignore restricted sessionStorage
   }
-  storage.removeItem(tokenKey);
-  storage.removeItem(userKey);
+  clearTimeout(expiryTimer);
+  activeToken = null;
+  sessionStore.removeItem(tokenKey);
+  sessionStore.removeItem(userKey);
+  workspace.clearPrivateData?.();
   account = null;
   profiles = [];
   selectedMember = null;
+  return nativeCleared && clearBrowserReminders().catch(() => false);
 }
 
 async function firebase(action, payload) {
@@ -207,15 +263,16 @@ export const workspace = {
   },
   async initFromServer() {
     storage.removeItem('somoy_demo_state_v1');
-    window.sessionStorage.removeItem('somoy_workspace_demo');
-    if (!storage.getItem(tokenKey)) return;
+    tabStorage.removeItem('somoy_workspace_demo');
+    if (!sessionStore.getItem(tokenKey)) return;
     try {
-      const saved = JSON.parse(storage.getItem(userKey) || 'null');
+      const saved = JSON.parse(sessionStore.getItem(userKey) || 'null');
       const identity = await request('/api/account?include_profiles=true', { early: takeEarlyAccount() });
       account = { ...saved, id: identity.id };
       if (Array.isArray(identity.profiles)) profiles = identity.profiles.map(toMember);
       else await refreshProfiles();
-      renewSession();
+      window.somoyAndroid?.reconcile(profiles);
+      expireOnTime();
     } catch (error) {
       if ([401, 403].includes(error.status)) clearSession();
       else {
@@ -235,7 +292,6 @@ export const workspace = {
       session: { signedIn: Boolean(account), account },
       members: profiles,
       activeMember: active,
-      pendingReviewCount: 0,
     };
   },
   async updatePreferences(patch) {
@@ -274,6 +330,17 @@ export const workspace = {
     return googleAuth;
   },
   async signInWithGoogle() {
+    if (window.somoyAndroid) {
+      const token = await window.somoyAndroid.googleSignIn();
+      const result = await firebase('signInWithIdp', {
+        postBody: new URLSearchParams({ id_token: token, providerId: 'google.com' }).toString(),
+        requestUri: location.origin + '/', returnSecureToken: true,
+      });
+      if (!result.idToken || !result.email) {
+        throw new Error(copy('Google সাইন ইন ব্যর্থ হয়েছে।', 'Google sign-in failed.'));
+      }
+      return exchangeSession(result.idToken, '', result.email);
+    }
     const { auth, sdk } = await workspace.prepareGoogleSignIn();
     auth.languageCode = language();
     const provider = new sdk.GoogleAuthProvider();
@@ -284,9 +351,22 @@ export const workspace = {
     finally { await sdk.signOut(auth); }
     return exchangeSession(idToken, '', user.email);
   },
-  signOut() {
+  async signOut() {
     workspace.cancelAccountLink();
-    clearSession();
+    const id = account?.id;
+    const token = activeToken;
+    const revoke = token && fetch(apiBase + '/api/auth/logout', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + token }, keepalive: true,
+      signal: AbortSignal.timeout?.(5000),
+    }).then(response => response.ok || response.status === 401).catch(() => false);
+    const cleanup = clearSession();
+    if (id) {
+      storage.setItem('somoy_logout', id);
+      storage.removeItem('somoy_logout');
+    }
+    notify();
+    const [revoked, cleaned] = await Promise.all([revoke, cleanup]);
+    return (!token || revoked) && cleaned !== false;
   },
   cancelAccountLink() {
     pendingFirebaseToken = null;
@@ -396,10 +476,15 @@ async function exchangeSession(idToken, previousPassword, email) {
     const result = await request('/api/auth/firebase-session', { method: 'POST', body });
     if (signup) storage.removeItem(pendingSignupKey(pendingEmail));
     pendingFirebaseToken = null;
-    account = { ...result.user, email: pendingEmail };
+    if (cookieSession && !result.access_token?.startsWith('web.')) {
+      throw new Error(copy('আবার চেষ্টা করুন।', 'Secure sign-in is unavailable. Please retry.'));
+    }
+    account = { ...result.user, email: pendingEmail, expiresAt: result.expires_at };
     pendingEmail = '';
-    storage.setItem(tokenKey, result.access_token);
-    storage.setItem(userKey, JSON.stringify(account));
+    activeToken = result.access_token;
+    sessionStore.setItem(userKey, JSON.stringify(account));
+    sessionStore.setItem(tokenKey, activeToken);
+    expireOnTime();
     try { await refreshProfiles(); }
     catch (error) { clearSession(); throw error; }
   } catch (error) {
