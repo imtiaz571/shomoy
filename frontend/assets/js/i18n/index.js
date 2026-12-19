@@ -1,12 +1,12 @@
 /**
- * SOMOY Bilingual Translations (Bangla default + English)
+ * SHOMOY Bilingual Translations (Bangla default + English)
  * Preserves original clinical medicine names, test names, units, and recorded values.
  */
 
 export const TRANSLATIONS = {
   bn: {
     brandName: 'সময়',
-    brandFull: 'সময় (SOMOY)',
+    brandFull: 'সময় (SHOMOY)',
     skipToContent: 'মূল অংশে যান',
     liveAccountProfile: 'আপনার অ্যাকাউন্ট',
     liveUploadHelp: 'JPG, PNG বা PDF (সর্বোচ্চ ৪ এমবি)। মূল নথি সদস্যের রেকর্ডে সংরক্ষিত হবে।',
@@ -19,6 +19,10 @@ export const TRANSLATIONS = {
     liveStop: 'সময়সূচি বন্ধ করুন',
     liveStopBody: 'এই সময়সূচির আগের ডোজ লগ দেখা যাবে। ভবিষ্যতের ডোজ বন্ধ হবে।',
     livePrivacyTitle: 'অ্যাকাউন্ট ও স্বাস্থ্য নথির গোপনীয়তা',
+    readingPrivacy: 'মূল ফাইল ও পড়া তথ্য সময় সার্ভারে সংরক্ষিত হয়। সাধারণভাবে এই ডিভাইসে লেখা পড়া হয়। হাতের লেখা পড়তে ক্লাউড ব্যবহার করতে পারেন।',
+    allowCloudReading: 'এই নথি পড়তে Google Gemini বা Cloud Vision-এ পাঠানোর অনুমতি দিচ্ছি।',
+    confirmCloudRetry: 'Google Gemini বা Cloud Vision-এ নথি পাঠাতে OK চাপুন। শুধু ডিভাইসে পড়তে Cancel চাপুন।',
+    privacyReading: 'সময় মূল নথি ও পড়া তথ্য সংরক্ষণ করে। নথি মুছে ফেললে তা আপনার তালিকা থেকে সরানো হয়। অনুমতি দিলে Google Gemini বা Cloud Vision নথি প্রক্রিয়া করতে পারে। অনুমতি দিলে সহকারীর প্রশ্ন ও নথির পরীক্ষার বা ওষুধের নামও Gemini-তে পাঠানো হতে পারে। Google কত দিন তথ্য রাখে তা পরিষেবার সেটিংসের ওপর নির্ভর করে।',
     livePrivacyRecords: 'সাইন ইন করে যোগ করা স্বাস্থ্য নথি, সময়সূচি ও ডোজ লগ সময় সার্ভারে সংরক্ষিত হয়। অনুমতি দিলে নির্বাচিত অ্যাকাউন্ট সেই সদস্যের নিশ্চিত নথি ও সময়সূচি দেখতে পারে।',
     langSwitchTo: 'English',
     langSwitchAria: 'ভাষা ইংরেজিতে পরিবর্তন করুন',
@@ -39,7 +43,7 @@ export const TRANSLATIONS = {
 
 
     // Public Prose Pages
-    aboutTitle: 'সময় (SOMOY) সম্পর্কে',
+    aboutTitle: 'সময় (SHOMOY) সম্পর্কে',
     aboutSection1Title: 'কেন এই অ্যাপটি তৈরি করা হয়েছে',
     aboutSection1Body:
       'অনেক পরিবারে মা-বাবা বা বয়স্ক সদস্যদের কাগজের ল্যাব রিপোর্ট ও প্রেসক্রিপশন ফাইলবন্দি থাকে। ডাক্তার দেখানোর সময় পুরোনো রিপোর্ট মেলানো বা সকাল-রাতের ওষুধের নিয়ম মনে রাখা কঠিন হয়ে পড়ে। সময় এই কাগজগুলোকে যাচাইকৃত ডিজিটাল নথিতে সাজিয়ে রাখতে সাহায্য করে।',
@@ -176,6 +180,7 @@ export const TRANSLATIONS = {
     // Upload common
     uploadDropTitle: 'ফাইল টেনে ছাড়ুন বা বাছাই করুন',
     uploadChooseFile: 'ফাইল বাছাই করুন',
+    uploadTakePhoto: 'ছবি তুলুন',
     uploadManualEntry: 'হাতে তথ্য লিখুন',
     uploadRemoveFile: 'ফাইল সরান',
     uploadReplaceFile: 'ফাইল বদলান',
@@ -283,7 +288,9 @@ export const TRANSLATIONS = {
     // Medicines & Reminders
     medsTitle: 'ওষুধ ও রিমাইন্ডার',
     medsSubtitle: '{member}-এর প্রতিদিনের ডোজ, স্টক এবং রিফিল ব্যবস্থাপনা (এশিয়া/ঢাকা)।',
-    medsAddManual: 'ম্যানুয়াল সময়সূচি যোগ করুন',
+    medsAddManual: 'ওষুধ যোগ করুন',
+    medsNoDoses: 'এই দিনে কোনো ডোজ নেই।',
+    medsNoSchedules: 'এখনও কোনো ওষুধ যোগ করা হয়নি।',
     medsPrevDay: 'আগের দিন',
     medsToday: 'আজ',
     medsNextDay: 'পরের দিন',
@@ -295,11 +302,11 @@ export const TRANSLATIONS = {
     dosePending: 'বাকি আছে',
     doseTaken: 'নেওয়া হয়েছে',
     doseSkipped: 'বাদ দেওয়া হয়েছে',
+    doseMissed: 'নেওয়া হয়নি',
     doseSnoozed: 'স্নুজ করা ({time} পর্যন্ত)',
     dosePaused: 'বিরতিতে আছে',
     btnTakeDose: 'নেওয়া হয়েছে',
     btnSkipDose: 'বাদ দিন',
-    btnNotTaken: 'এখনও নিইনি',
     medsDoseCarousel: 'নির্ধারিত ওষুধ',
     medsPreviousDose: 'আগের ওষুধ',
     medsNextDose: 'পরের ওষুধ',
@@ -310,7 +317,6 @@ export const TRANSLATIONS = {
     medsAdherenceTitle: 'সাম্প্রতিক ৭ দিনের ধারাবাহিকতা',
     medsStockLabel: 'বর্তমান স্টক: {qty} ইউনিট (রিফিল সীমা: {threshold})',
     medsRefillNeeded: 'রিফিল প্রয়োজন',
-    medsManualDialogTitle: 'চিকিৎসকের নির্দেশনা অনুযায়ী ম্যানুয়াল সময়সূচি',
     medsStockDialogTitle: 'ওষুধের স্টক ও রিফিল সীমা',
     medsStockQtyLabel: 'বর্তমান স্টক সংখ্যা',
     medsStockThresholdLabel: 'রিফিল সতর্কতা সীমা',
@@ -379,7 +385,9 @@ export const TRANSLATIONS = {
     notFoundGoDash: 'ড্যাশবোর্ডে ফিরে যান',
     notFoundGoDocs: 'নথিপত্র দেখুন',
 
-    homeTitle: "পরিবারের স্বাস্থ্য, এক জায়গায়",
+    homeTitle: 'পরিবারের স্বাস্থ্য, ',
+    homeTitleEnd: 'এক জায়গায়',
+    homeSample: 'নমুনা',
     homeLead: "পরিবারের রিপোর্ট ও প্রেসক্রিপশন গুছিয়ে রাখুন, ওষুধের সময় মনে রাখুন, আর চিকিৎসকের কাছে যাওয়ার আগে আগের নথি খুঁজে নিন।",
     homeRecordsTitle: "রিপোর্ট ও প্রেসক্রিপশন",
     homeRecordsBody: "মূল নথি পাশে রেখে তথ্য যাচাই করে পরিবারের রেকর্ডে রাখুন।",
@@ -404,9 +412,9 @@ export const TRANSLATIONS = {
     homePreviewReport: "সর্বশেষ রিপোর্ট",
     homePreviewReportName: "HbA1c · ৬.৮%",
     homeFeaturesLabel: "যা যা করতে পারবেন",
-    footerNote: "সময় (SOMOY) · পারিবারিক স্বাস্থ্য নথি",
+    footerNote: "সময় (SHOMOY) · পারিবারিক স্বাস্থ্য নথি",
     publicInformation: "সময় সম্পর্কে তথ্য",
-    privacyBrowser: "এই ব্রাউজারে ভাষা ও থিমের পছন্দ, নির্বাচিত সদস্য এবং সাইন ইনের সেশন রাখা হয়। শেয়ার করা ডিভাইসে কাজ শেষে সাইন আউট করুন।",
+    privacyBrowser: "এই ব্রাউজারে ভাষা ও থিমের পছন্দ, নির্বাচিত সদস্য এবং সাইন ইনের সেশন রাখা হয়। সাত দিন পর সেশন শেষ হয়। শেয়ার করা ডিভাইসে কাজ শেষে সাইন আউট করুন।",
     privacyFirebaseTitle: "সাইন ইন",
     privacyFirebase: "সাইন ইন পরিচালনা করে Firebase Authentication। Google দিয়ে সাইন ইন করলে Google আপনার পরিচয় যাচাই করে।",
     termsTitle: "ব্যবহারের শর্তাবলি",
@@ -483,21 +491,25 @@ export const TRANSLATIONS = {
   },
 
   en: {
-    brandName: 'SOMOY',
-    brandFull: 'SOMOY (সময়)',
+    brandName: 'SHOMOY',
+    brandFull: 'SHOMOY (সময়)',
     skipToContent: 'Skip to main content',
     liveAccountProfile: 'Your account',
     liveUploadHelp: 'JPG, PNG, or PDF (up to 4 MB). The original will be saved to this member’s records.',
     liveReading: 'Reading document…',
     liveReviewNotice: 'Check the details against the original before confirming.',
     liveDraftSaved: 'Draft kept in this tab.',
-    liveSharing: 'Grant read-only access using a SOMOY account ID.',
+    liveSharing: 'Grant read-only access using a SHOMOY account ID.',
     liveReminderTitle: 'Reminders and Google Calendar',
     liveReminderSaved: 'Reminder preference saved.',
     liveStop: 'Stop schedule',
     liveStopBody: 'Earlier dose logs will remain available. Future doses will stop.',
     livePrivacyTitle: 'Account and health record privacy',
-    livePrivacyRecords: 'Health documents, schedules, and dose logs added while signed in are stored on the SOMOY server. Accounts granted access can view that member’s confirmed records and schedules.',
+    readingPrivacy: 'SHOMOY saves the original file and extracted text on its server. Text recognition runs on this device by default. Cloud reading can help with handwriting.',
+    allowCloudReading: 'Allow this document to be sent to Google Gemini or Cloud Vision for reading.',
+    confirmCloudRetry: 'Send this document to Google Gemini or Cloud Vision? Choose Cancel to read it on this device instead.',
+    privacyReading: 'SHOMOY stores uploaded files and extracted text with the record. Deleting a document removes it from your records. Cloud reading is optional and may send the document to Google Gemini or Cloud Vision. Assistant questions and record labels can also go to Gemini if you opt in. Provider retention depends on the service configuration.',
+    livePrivacyRecords: 'Health documents, schedules, and dose logs added while signed in are stored on the SHOMOY server. Accounts granted access can view that member’s confirmed records and schedules.',
     langSwitchTo: 'বাংলা',
     langSwitchAria: 'Switch language to Bangla',
     themeToDark: 'Dark theme',
@@ -517,15 +529,15 @@ export const TRANSLATIONS = {
 
 
     // Public Prose Pages
-    aboutTitle: 'About SOMOY',
-    aboutSection1Title: 'Why SOMOY exists',
+    aboutTitle: 'About SHOMOY',
+    aboutSection1Title: 'Why SHOMOY exists',
     aboutSection1Body:
-      'Family caregivers often manage paper diagnostic reports and handwritten prescriptions for parents and elders across clinics. SOMOY helps keep reviewed lab readings, medicine schedules, and doctor follow-up questions in one calm place.',
+      'Family caregivers often manage paper diagnostic reports and handwritten prescriptions for parents and elders across clinics. SHOMOY helps keep reviewed lab readings, medicine schedules, and doctor follow-up questions in one calm place.',
 
     privacyStoreTitle: 'What is stored in your browser',
 
     termsPoint1Body:
-      'SOMOY does not diagnose conditions, recommend medicines, or suggest dose changes. Always consult a qualified doctor for medical decisions.',
+      'SHOMOY does not diagnose conditions, recommend medicines, or suggest dose changes. Always consult a qualified doctor for medical decisions.',
 
     // Auth & Account
     authEmailLabel: 'Email address',
@@ -634,7 +646,7 @@ export const TRANSLATIONS = {
     shareRevokeBtn: 'Revoke',
     shareAccessList: 'Current access list',
     shareReadOnlyTip:
-      'To share a profile, tap Share access and enter the other person\'s SOMOY account ID. They can view it but cannot change anything.',
+      'To share a profile, tap Share access and enter the other person\'s SHOMOY account ID. They can view it but cannot change anything.',
 
     // Documents
     docsTitle: 'Documents',
@@ -654,6 +666,7 @@ export const TRANSLATIONS = {
     // Upload common
     uploadDropTitle: 'Drop a file here or choose from device',
     uploadChooseFile: 'Choose file',
+    uploadTakePhoto: 'Take photo',
     uploadManualEntry: 'Enter details manually',
     uploadRemoveFile: 'Remove file',
     uploadReplaceFile: 'Replace file',
@@ -761,7 +774,9 @@ export const TRANSLATIONS = {
     // Medicines & Reminders
     medsTitle: 'Medicines & reminders',
     medsSubtitle: 'Daily doses, adherence history, stock tracking, and refill alerts for {member} (Asia/Dhaka).',
-    medsAddManual: 'Add manual schedule',
+    medsAddManual: 'Add medicine',
+    medsNoDoses: 'No doses scheduled for this day.',
+    medsNoSchedules: 'No medicines added yet.',
     medsPrevDay: 'Previous day',
     medsToday: 'Today',
     medsNextDay: 'Next day',
@@ -773,11 +788,11 @@ export const TRANSLATIONS = {
     dosePending: 'Scheduled',
     doseTaken: 'Taken',
     doseSkipped: 'Skipped',
+    doseMissed: 'Missed',
     doseSnoozed: 'Snoozed until {time}',
     dosePaused: 'Paused',
     btnTakeDose: 'Mark taken',
     btnSkipDose: 'Skip',
-    btnNotTaken: 'Not taken',
     medsDoseCarousel: 'Scheduled medicines',
     medsPreviousDose: 'Previous medicine',
     medsNextDose: 'Next medicine',
@@ -788,7 +803,6 @@ export const TRANSLATIONS = {
     medsAdherenceTitle: 'Recent 7-day adherence',
     medsStockLabel: 'Stock: {qty} left (refill alert at {threshold})',
     medsRefillNeeded: 'Refill alert',
-    medsManualDialogTitle: 'Add manual medicine schedule',
     medsStockDialogTitle: 'Update stock & refill threshold',
     medsStockQtyLabel: 'Current stock quantity',
     medsStockThresholdLabel: 'Refill alert threshold',
@@ -857,7 +871,9 @@ export const TRANSLATIONS = {
     notFoundGoDash: 'Back to dashboard',
     notFoundGoDocs: 'Open documents',
 
-    homeTitle: "Your family’s health, together",
+    homeTitle: 'Your family’s health, ',
+    homeTitleEnd: 'in one place.',
+    homeSample: 'Example',
     homeLead: "Keep reports and prescriptions organized, follow medicine schedules, and find earlier records before a doctor’s visit.",
     homeRecordsTitle: "Reports and prescriptions",
     homeRecordsBody: "Check details against the original and save the record to the right family profile.",
@@ -882,9 +898,9 @@ export const TRANSLATIONS = {
     homePreviewReport: "Latest report",
     homePreviewReportName: "HbA1c · 6.8%",
     homeFeaturesLabel: "What you can do",
-    footerNote: "SOMOY · Family health records",
-    publicInformation: "Information about SOMOY",
-    privacyBrowser: "This browser keeps your language and theme, selected profile, and sign-in session. Sign out when you finish on a shared device.",
+    footerNote: "SHOMOY · Family health records",
+    publicInformation: "Information about SHOMOY",
+    privacyBrowser: "This browser keeps your language and theme, selected profile, and sign-in session. Sessions expire after seven days. Sign out when you finish on a shared device.",
     privacyFirebaseTitle: "Sign-in",
     privacyFirebase: "Firebase Authentication handles sign-in. If you choose Google sign-in, Google verifies your identity.",
     termsTitle: "Terms of use",
@@ -896,9 +912,9 @@ export const TRANSLATIONS = {
     authGoogle: "Sign in with Google",
     authOr: "or",
     authSigningIn: "Signing in…",
-    authPreviousPassword: "Previous SOMOY password",
+    authPreviousPassword: "Previous SHOMOY password",
     authLinkAccount: "Link account",
-    authLinkNotice: "Enter your previous SOMOY password to link your existing records.",
+    authLinkNotice: "Enter your previous SHOMOY password to link your existing records.",
     authPopupBlocked: "Allow pop-ups and try signing in with Google again.",
     authDomainError: "Google sign-in is unavailable on this address.",
     authOtherProvider: "Sign in to this account with your email and password.",
@@ -935,7 +951,7 @@ export const TRANSLATIONS = {
     familyCreateTitle: "Add a family member",
     familyDeleteConfirmBody: "{name}’s profile will be archived.",
     shareDialogTitle: "Sharing and access for {name}",
-    shareAccountIdLabel: "SOMOY account ID",
+    shareAccountIdLabel: "SHOMOY account ID",
     shareAccountIdPlaceholder: "24-character account ID",
     sourceUnavailable: "The original document is currently unavailable.",
     uploadReadDocument: "Read document",
@@ -955,7 +971,7 @@ export const TRANSLATIONS = {
     calendarLastSynced: "Last synced: {time}",
     assistantWelcome: "Ask about {member}’s records, medicine instructions, or when to contact a clinician.",
     accountTitle: "Account",
-    accountIdLabel: "SOMOY account ID",
+    accountIdLabel: "SHOMOY account ID",
     accountSessionHeading: "Session",
     accountSignOut: "Sign out",
   },
