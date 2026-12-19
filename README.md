@@ -111,7 +111,7 @@ Open **Health timeline** and select a family member. Choose a measurement to see
 | Web layer | PHP 8, Bootstrap 5, vanilla JavaScript, Chart.js |
 | Report Processing | OpenCV, Tesseract OCR |
 | AI Processing | Gemini 2.5 Flash |
-| Authentication | JWT |
+| Authentication | Firebase sign-in and revocable sessions |
 | Charts & Health Tracking | Chart.js |
 | Medicine Reminders | APScheduler |
 
@@ -122,7 +122,7 @@ SOMOY is split into four layers because of one specific risk: OCR and AI can mis
 ```text
 ┌─────────────┐      ┌──────────────────┐      ┌─────────────────┐
 │ PHP Web App │─────▶│  PHP API Backend │─────▶│    MongoDB      │
-│ HTML /      │ JWT  │  Auth · Profiles │      │  Users · Family │
+│ HTML /      │ Auth │  Auth · Profiles │      │  Users · Family │
 │ Bootstrap / │◀─────│  Reports · Meds  │      │  Reports · Meds │
 │ JS / Chart.js│      │  Timeline · AI   │      │  Reminders      │
 └─────────────┘      └────────┬─────────┘      └─────────────────┘
@@ -286,7 +286,7 @@ Because SOMOY handles medical information, these safeguards are built in by desi
 - **No automatic medicine changes** — it will not change prescriptions or doses.
 - **User verification** — extracted information must be reviewed before it is used.
 - **Range checking** — test results are compared with the normal ranges shown on the report itself.
-- **Data privacy** — authentication (JWT) and access controls protect medical records.
+- **Data privacy** — revocable sessions and profile access controls protect medical records. Deploy frontend and API together and run `php backend/scripts/create_indexes.php` for the session expiry index. This update requires signing in again and re-enabling browser reminders. Sessions expire after seven days. Same-origin HTTPS uses a Secure HttpOnly cookie plus a browser marker. Split-origin and local HTTP clients use tab-scoped bearer credentials. Use same-origin HTTPS in production.
 - **Record-based answers** — AI explanations use confirmed health information whenever possible.
 
 ## Demo Flow
