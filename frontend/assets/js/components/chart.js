@@ -1,5 +1,5 @@
 /**
- * Responsive Native Canvas Trend Chart for SOMOY Health Timeline
+ * Responsive Native Canvas Trend Chart for SHOMOY Health Timeline
  * Plots strictly confirmed numeric readings for the same measurement in the same unit.
  * Adapts to Light/Dark theme CSS variables and handles single-reading states cleanly.
  */
