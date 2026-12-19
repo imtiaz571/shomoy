@@ -10,13 +10,14 @@ import {
   validateUploadFile,
 } from '../lib/utils.js';
 import { getRangeFlagLabel, t } from '../i18n/index.js';
-import { navigate, routeHref } from '../router.js';
+import { leaveUpload, navigate, replaceRoute, routeHref } from '../router.js';
 import {
   createStatusTag,
   icon,
   renderLoadingState,
   renderNotFoundView,
   showToast,
+  createTakePhotoButton,
 } from '../components/ui.js';
 import { SOMOY_API } from '../api/index.js';
 import { deleteDocumentButton, renameDocumentButton, renderDocumentHero } from './documents.js';
@@ -85,6 +86,7 @@ export function renderReportUploadScreen(ctx) {
         // ignore
       }
     }
+    cloud.checked = false;
     selectedFile = {
       file,
       url: URL.createObjectURL(file),
@@ -96,6 +98,7 @@ export function renderReportUploadScreen(ctx) {
     renderStage();
   }
 
+  const cloud = el('input', { type: 'checkbox', disabled: isReadOnly });
   async function createDraft(readText) {
     if (isReadOnly || stage === 'processing') return;
     if (!selectedFile) {
@@ -107,7 +110,7 @@ export function renderReportUploadScreen(ctx) {
     renderStage();
     try {
       const draft = await SOMOY_API.createReportDraft(activeMember.id, {
-        file: selectedFile.file, readText,
+        file: selectedFile.file, readText, allowCloud: cloud.checked,
       });
       SOMOY_API.setEphemeralPreview(draft.id, selectedFile);
       navigate(`/reports/${draft.id}/review`);
@@ -163,6 +166,7 @@ export function renderReportUploadScreen(ctx) {
         el(
           'div',
           { className: 'dropzone-actions' },
+          createTakePhotoButton(lang, { disabled: isReadOnly, onFile: handlePickedFile }),
           el(
             'button',
             {
@@ -209,6 +213,7 @@ export function renderReportUploadScreen(ctx) {
               el(
                 'div',
                 { className: 'toolbar-group' },
+                createTakePhotoButton(lang, { small: true, onFile: handlePickedFile }),
                 el(
                   'button',
                   { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => fileInput.click() },
@@ -235,6 +240,8 @@ export function renderReportUploadScreen(ctx) {
             { className: 'sheet stack' },
             el('h2', { className: 'section-title' }, t(lang, 'reportUploadTitle')),
             el('p', { style: 'font-size: 0.9rem;' }, t(lang, 'liveUploadHelp')),
+            el('p', { className: 'field-help' }, t(lang, 'readingPrivacy')),
+            el('label', { className: 'checkbox-row' }, cloud, el('span', {}, t(lang, 'allowCloudReading'))),
             el(
               'div',
               { className: 'stack-sm' },
@@ -280,7 +287,7 @@ export function renderReportUploadScreen(ctx) {
         el('h1', { className: 'page-title' }, t(lang, 'reportUploadTitle')),
         el('p', { className: 'page-subtitle' }, t(lang, 'reportUploadSub'))
       ),
-      el('a', { className: 'btn btn-secondary btn-sm', href: routeHref('/documents') }, t(lang, 'actionBack'))
+      el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: leaveUpload }, t(lang, 'actionBack'))
     ),
     stageWrap
   );
@@ -310,7 +317,7 @@ export function renderReportReviewScreen(ctx, docId) {
         return;
       }
       if (doc.status === 'confirmed') {
-        navigate(`/reports/${doc.id}`);
+        replaceRoute(`/reports/${doc.id}`);
         return;
       }
       render();
@@ -339,9 +346,13 @@ export function renderReportReviewScreen(ctx, docId) {
             type: 'button',
             className: 'btn btn-ghost btn-sm mobile-source-toggle',
             style: 'width: auto;',
-            onClick: () => {
+            hidden: !preview,
+            'aria-expanded': String(!mobileSourceCollapsed),
+            onClick: (event) => {
               mobileSourceCollapsed = !mobileSourceCollapsed;
-              render();
+              sourcePane.classList.toggle('is-mobile-collapsed', mobileSourceCollapsed);
+              event.currentTarget.setAttribute('aria-expanded', String(!mobileSourceCollapsed));
+              event.currentTarget.textContent = t(lang, mobileSourceCollapsed ? 'toggleSourceShow' : 'toggleSourceHide');
             },
           },
           t(lang, mobileSourceCollapsed ? 'toggleSourceShow' : 'toggleSourceHide')
@@ -493,6 +504,7 @@ export function renderReportReviewScreen(ctx, docId) {
             )
           )
         );
+        window.somoyAndroid?.ui?.reviewRow(ctx,rowsContainer.lastElementChild);
       });
     }
     renderRows();
@@ -501,7 +513,6 @@ export function renderReportReviewScreen(ctx, docId) {
       id: 'rep-confirm-check',
       type: 'checkbox',
       checked: confirmChecked,
-      disabled: !preview,
       disabled: isReadOnly,
       onChange: (e) => {
         confirmChecked = /** @type {HTMLInputElement} */ (e.target).checked;
@@ -517,7 +528,7 @@ export function renderReportReviewScreen(ctx, docId) {
         onClick: async () => {
           if (busy) return;
           busy = true;
-          saveDraftBtn.disabled = true;
+          saveDraftBtn.disabled = confirmBtn.disabled = true;
           errBox.hidden = true;
           try {
             await SOMOY_API.saveReportDraft(activeMember.id, doc.id, doc);
@@ -527,7 +538,7 @@ export function renderReportReviewScreen(ctx, docId) {
             errBox.hidden = false;
           } finally {
             busy = false;
-            saveDraftBtn.disabled = isReadOnly;
+            saveDraftBtn.disabled = confirmBtn.disabled = isReadOnly;
           }
         },
       },
@@ -548,6 +559,12 @@ export function renderReportReviewScreen(ctx, docId) {
             errBox.hidden = false;
             return;
           }
+          if (doc.results.some(row => (!row.testName.trim() || !row.result.trim()) &&
+            [row.testName, row.result, row.unit, row.referenceRange].some(value => value?.trim()))) {
+            errBox.textContent = lang === 'bn' ? 'পরীক্ষার নাম ও ফলাফল লিখুন বা অসম্পূর্ণ সারি সরান।' : 'Enter the test name and result or remove the incomplete row.';
+            errBox.hidden = false;
+            return;
+          }
           const validRows = (doc.results || []).filter((r) => r.testName.trim() && r.result.trim());
           if (validRows.length === 0) {
             errBox.textContent = t(lang, 'reportNeedOneRow');
@@ -560,17 +577,18 @@ export function renderReportReviewScreen(ctx, docId) {
             return;
           }
           busy = true;
-          confirmBtn.disabled = true;
+          confirmBtn.disabled = saveDraftBtn.disabled = true;
           try {
             await SOMOY_API.confirmReport(activeMember.id, doc.id, doc);
             showToast(t(lang, 'reportConfirmedToast'));
-            navigate(`/reports/${doc.id}`);
+            if (window.somoyAndroid?.ui?.success(root,ctx,doc)) return;
+            replaceRoute(`/reports/${doc.id}`);
           } catch (err) {
             errBox.textContent = err.message;
             errBox.hidden = false;
           } finally {
             busy = false;
-            confirmBtn.disabled = isReadOnly;
+            confirmBtn.disabled = saveDraftBtn.disabled = isReadOnly;
           }
         },
       },
@@ -647,6 +665,7 @@ export function renderReportReviewScreen(ctx, docId) {
       )
     );
 
+    window.somoyAndroid?.ui?.review(ctx,doc,sourcePane,editorPane);
     root.appendChild(
       el(
         'div',
@@ -695,7 +714,7 @@ export function renderReportDetailScreen(ctx, docId) {
         return;
       }
       if (doc.status === 'draft') {
-        navigate(`/reports/${doc.id}/review`);
+        replaceRoute(`/reports/${doc.id}/review`);
         return;
       }
 
