@@ -1,5 +1,5 @@
 /**
- * Path-based router for SOMOY.
+ * Path-based router for SHOMOY.
  * Pages live at clean addresses such as /dashboard or /prescriptions/<id>. The server answers every page
  * address with the app shell (see vercel.json and api/site.php), and the History API moves between them.
  */
@@ -97,8 +97,16 @@ function announce() {
  */
 export function navigate(path) {
   const target = path.startsWith('/') ? path : `/${path}`;
-  if (target !== currentPath()) window.history.pushState(null, '', target);
+  if (target !== currentPath()) {
+    const upload = target === '/reports/upload' || target === '/prescriptions/upload';
+    window.history.pushState(upload ? { fromWorkspace: parseRoute().scope === 'workspace' } : null, '', target);
+  }
   announce();
+}
+
+export function leaveUpload() {
+  if (window.history.state?.fromWorkspace) window.history.back();
+  else replaceRoute('/documents');
 }
 
 /**
