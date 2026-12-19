@@ -220,6 +220,8 @@ function ensure_indexes(): void
         ['unique' => true, 'partialFilterExpression' => ['enabled' => true], 'name' => 'one_active_plan_per_verified_line'],
     );
     c('push_subscriptions')->createIndex(['profile_id' => 1, 'user_id' => 1, 'subscription.endpoint' => 1], ['unique' => true]);
+    c('sessions')->createIndex(['expires_at' => 1], ['expireAfterSeconds' => 0]);
+    c('push_subscriptions')->createIndex(['session_id' => 1]);
     c('push_receipts')->createIndex(['expires_at' => 1], ['expireAfterSeconds' => 0]);
     c('assistant_chats')->createIndex(['user_id' => 1, 'profile_id' => 1, 'updated_at' => -1]);
 }
@@ -227,7 +229,7 @@ function ensure_indexes(): void
 /** Locally, build the indexes once per database rather than on every request. */
 function ensure_indexes_once(): void
 {
-    $marker = sys_get_temp_dir() . '/somoy-indexes-' . hash('sha256', env('MONGODB_URI') . '|' . Db::name() . '|v1');
+    $marker = sys_get_temp_dir() . '/somoy-indexes-' . hash('sha256', env('MONGODB_URI') . '|' . Db::name() . '|v2');
     if (is_file($marker)) {
         return;
     }
