@@ -8,7 +8,7 @@ import { el, formatDateLocalized } from '../lib/utils.js';
 import { t } from '../i18n/index.js';
 import { routeHref } from '../router.js';
 import { SOMOY_API } from '../api/index.js';
-import { icon } from '../components/ui.js';
+import { icon, showToast } from '../components/ui.js';
 
 // The open chat per family member, so switching screens and coming back reopens it.
 // Cleared on sign-out (api/client.js) and when the browser tab closes.
@@ -53,10 +53,11 @@ function groupChats(chats, lang) {
 export function renderAssistantScreen(ctx) {
   const { lang, activeMember } = ctx;
   const memberId = activeMember.id;
+  const cloud = el('input', { type: 'checkbox' });
 
   const welcome = {
     role: 'assistant',
-    lines: [t(lang, 'assistantWelcome', { member: activeMember.name })],
+    lines: [window.somoyAndroid?.ui?.welcome(ctx) ?? t(lang, 'assistantWelcome', { member: activeMember.name })],
     citations: [],
   };
   /** @type {Array<{ role: 'user'|'assistant', lines: string[], citations?: any[], references?: { label: string, url: string }[] }>} */
@@ -81,6 +82,11 @@ export function renderAssistantScreen(ctx) {
   });
 
   function renderMessages() {
+    sendButton.disabled = busy || loadingChat;
+    newChat.disabled = busy;
+    chatsToggle.disabled = busy;
+    listEl.inert = busy;
+    const previousCount = feedEl.children.length;
     feedEl.innerHTML = '';
     startersBar.hidden = loadingChat || messages.length > 1;
     if (loadingChat) {
@@ -127,6 +133,17 @@ export function renderAssistantScreen(ctx) {
         );
       }
     }
+    if (window.somoyAndroid?.ui) {
+      for (const [index, bubble] of Array.from(feedEl.children).entries()) {
+        bubble.classList.add(bubble.classList.contains('msg-user') ? 'me' : 'ai');
+        if (index < previousCount && index < messages.length - 1) bubble.style.animation = 'none';
+      }
+      if (busy) feedEl.append(el('div',{className:'msg ai typing','aria-label':t(lang,'loadingText')},
+        el('span'),el('span'),el('span')));
+      feedEl.scrollTo({ top: feedEl.scrollHeight,
+        behavior: previousCount && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+      return;
+    }
     feedEl.scrollTop = feedEl.scrollHeight;
   }
 
@@ -170,7 +187,8 @@ export function renderAssistantScreen(ctx) {
       return;
     }
     if (chatsState === 'error') {
-      listEl.appendChild(el('p', { className: 'field-help assistant-chat-note' }, t(lang, 'assistantChatsError')));
+      listEl.append(el('p', { className: 'field-help assistant-chat-note' }, t(lang, 'assistantChatsError')),
+        el('button', { type: 'button', className: 'btn btn-secondary', onClick: loadChats }, t(lang, 'actionRetry')));
       return;
     }
     if (!chats.length) {
@@ -184,10 +202,15 @@ export function renderAssistantScreen(ctx) {
   }
 
   async function loadChats() {
+    chatsState = 'loading';
+    renderChats();
     try {
-      chats = await SOMOY_API.listAssistantChats(memberId);
+      const result = await SOMOY_API.listAssistantChats(memberId);
+      if (chatsState !== 'loading') return;
+      chats = result;
       chatsState = 'ready';
     } catch {
+      if (chatsState !== 'loading') return;
       chatsState = 'error';
     }
     renderChats();
@@ -195,6 +218,7 @@ export function renderAssistantScreen(ctx) {
 
   function closeSidebar() {
     layout.classList.remove('is-sidebar-open');
+    chatsToggle.setAttribute('aria-expanded', 'false');
   }
 
   function startNewChat() {
@@ -241,7 +265,8 @@ export function renderAssistantScreen(ctx) {
   async function deleteChat(chatId) {
     try {
       await SOMOY_API.deleteAssistantChat(memberId, chatId);
-    } catch {
+    } catch (error) {
+      showToast(error.message || t(lang, 'assistantChatsError'), 'error');
       confirmingId = null;
       renderChats();
       return;
@@ -256,13 +281,17 @@ export function renderAssistantScreen(ctx) {
     const clean = String(text || '').trim();
     if (!clean || busy || loadingChat) return;
     busy = true;
-    sendButton.disabled = true;
+    closeSidebar();
     feedEl.setAttribute('aria-busy', 'true');
     messages.push({ role: 'user', lines: [clean] });
     renderMessages();
 
     try {
-      const { answer, chat } = await SOMOY_API.queryAssistant(memberId, clean, lang, currentChatId);
+      // The Android design shows the typing dots for at least 780 ms, as its prototype does.
+      const typing = window.somoyAndroid?.ui && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? new Promise((resolve) => setTimeout(resolve, 780)) : null;
+      const { answer, chat } = await SOMOY_API.queryAssistant(memberId, clean, lang, currentChatId, cloud.checked);
+      await typing;
       messages.push({ role: 'assistant', ...answer });
       if (chat) {
         currentChatId = chat.id;
@@ -275,7 +304,6 @@ export function renderAssistantScreen(ctx) {
       messages.push({ role: 'assistant', lines: [t(lang, 'assistantError')] });
     } finally {
       busy = false;
-      sendButton.disabled = false;
       feedEl.removeAttribute('aria-busy');
       renderMessages();
     }
@@ -313,7 +341,7 @@ export function renderAssistantScreen(ctx) {
       className: 'assistant-composer',
       onSubmit: (e) => {
         e.preventDefault();
-        if (busy) return;
+        if (busy || loadingChat || !inputEl.value.trim()) return;
         const val = inputEl.value;
         inputEl.value = '';
         askQuestion(val);
@@ -323,12 +351,14 @@ export function renderAssistantScreen(ctx) {
     sendButton
   );
 
+  const newChat = el('button', { type: 'button', className: 'btn btn-primary assistant-new-chat', onClick: startNewChat },
+    icon('plus'), t(lang, 'assistantNewChat'));
+
   const sidebar = el(
     'aside',
     { className: 'assistant-sidebar', id: 'assistant-sidebar' },
     el('div', { className: 'assistant-sidebar-head' },
-      el('button', { type: 'button', className: 'btn btn-primary assistant-new-chat', onClick: startNewChat },
-        icon('plus'), t(lang, 'assistantNewChat')),
+      el('strong', {}, t(lang, 'assistantChats')),
       el('button', {
         type: 'button',
         className: 'assistant-sidebar-close',
@@ -343,7 +373,11 @@ export function renderAssistantScreen(ctx) {
     { className: 'assistant-layout' },
     sidebar,
     el('div', { className: 'assistant-backdrop', onClick: closeSidebar }),
-    el('section', { className: 'assistant-shell' }, startersBar, feedEl, composer)
+    el('section', { className: 'assistant-shell' }, startersBar, feedEl,
+      activeMember.role === 'owner' && el('label', { className: 'checkbox-row assistant-cloud' }, cloud,
+        el('span', {}, lang === 'bn' ? 'প্রশ্ন ও নথির পরীক্ষার বা ওষুধের নাম Google Gemini-তে পাঠানোর অনুমতি দিন।'
+          : 'Allow Google Gemini to process questions and test or medicine names from records.')),
+      composer)
   );
 
   const chatsToggle = el(
@@ -352,14 +386,24 @@ export function renderAssistantScreen(ctx) {
       type: 'button',
       className: 'btn btn-secondary assistant-chats-toggle',
       'aria-controls': 'assistant-sidebar',
-      onClick: () => layout.classList.add('is-sidebar-open'),
+      'aria-expanded': 'false',
+      onClick: () => {
+        layout.classList.add('is-sidebar-open');
+        chatsToggle.setAttribute('aria-expanded', 'true');
+        sidebar.querySelector('.assistant-sidebar-close').focus();
+      },
     },
     icon('menu'),
     t(lang, 'assistantChats')
   );
 
+  sidebar.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      closeSidebar();
+      chatsToggle.focus();
+    }
+  });
   renderMessages();
-  renderChats();
   loadChats();
   if (currentChatId) openChat(currentChatId);
 
@@ -375,7 +419,7 @@ export function renderAssistantScreen(ctx) {
         el('h1', { className: 'page-title' }, t(lang, 'assistantTitle')),
         el('p', { className: 'page-subtitle' }, t(lang, 'assistantSubtitle', { member: activeMember.name }))
       ),
-      chatsToggle
+      el('div', { className: 'page-actions' }, newChat, chatsToggle)
     ),
     layout
   );
