@@ -34,7 +34,7 @@ function assistant_answer(array $data, array $profile, string $question, array $
         ['kind' => 1, 'review' => 1, 'status' => 1], ['review.recorded_on' => -1, '_id' => -1]);
     $question = resolve_followup($question, $context, $records);
     $route = null;
-    if ($topic === null && ($profile['access'] ?? null) === 'owner' && gemini_key() !== '') {
+    if (($data['allow_cloud'] ?? false) && $topic === null && ($profile['access'] ?? null) === 'owner' && gemini_key() !== '') {
         try {
             reserve_cloud_ai_request('google-gemini-assistant');
             $route = route_record_question($question, $data['language'], $records);
@@ -110,8 +110,8 @@ function assistant_routes(Router $r): void
 function reminder_routes(Router $r): void
 {
     $r->get('/api/profiles/{profile_id}/push', function (Request $req) {
-        owned_profile($req);
-        return ['public_key' => push_public_key()];
+        $sub = c('push_subscriptions')->findOne(['profile_id' => owned_profile($req)['_id'], 'session_id' => session_digest($req)]);
+        return ['public_key' => push_public_key(), 'endpoint' => $sub['subscription']['endpoint'] ?? null];
     });
 
     $r->put('/api/profiles/{profile_id}/push', function (Request $req) {
@@ -120,15 +120,13 @@ function reminder_routes(Router $r): void
         if (push_public_key() === '') {
             fail(503, 'Background reminders are unavailable on this server.');
         }
-        if (!t($profile['routine']['reminders'] ?? null)) {
-            fail(409, 'Enable reminders for this profile before subscribing this device.');
-        }
         $scope = ['profile_id' => $profile['_id'], 'user_id' => $profile['user_id'], 'subscription.endpoint' => $data['endpoint']];
         try {
-            c('push_subscriptions')->updateOne($scope, ['$set' => ['subscription' => $data]], true);
+            c('push_subscriptions')->updateOne($scope, ['$set' => ['subscription' => $data, 'session_id' => session_digest($req)]], true);
         } catch (DuplicateKey) {
-            c('push_subscriptions')->updateOne($scope, ['$set' => ['subscription' => $data]]);
+            c('push_subscriptions')->updateOne($scope, ['$set' => ['subscription' => $data, 'session_id' => session_digest($req)]]);
         }
+        update_member(owned_active_filter($profile), ['$set' => ['routine.reminders' => true]]);
         return ['subscribed' => true];
     });
 
@@ -144,6 +142,11 @@ function reminder_routes(Router $r): void
         $jobs = [];
         foreach ($pushReady ? c('profiles')->find(ACTIVE_PROFILE + ['routine.reminders' => true]) : [] as $profile) {
             $subscriptions = c('push_subscriptions')->find(['profile_id' => $profile['_id'], 'user_id' => $profile['user_id']]);
+            // Legacy or expired sessions cannot receive new health notifications.
+            $subscriptions = array_filter($subscriptions, static fn($device) =>
+                isset($device['session_id']) && c('sessions')->findOne([
+                    '_id' => $device['session_id'], 'expires_at' => ['$gt' => utc_ms()],
+                ]) !== null);
             if (!$subscriptions) {
                 continue;
             }
@@ -158,9 +161,8 @@ function reminder_routes(Router $r): void
             }
             foreach ($groups as $key => $items) {
                 [$kind, , $at, $marker] = explode("\0", (string)$key);
-                $payload = group_payload($profile, $kind, $at, $marker, $items, $now);
                 foreach ($subscriptions as $device) {
-                    $jobs[] = [$device, $payload];
+                    $jobs[] = [$device, group_payload($profile, $kind, $at, $marker, $items, $now, $device['session_id'])];
                 }
             }
         }
@@ -178,6 +180,11 @@ function reminder_routes(Router $r): void
         $data = body($req, PushDoseAction());
         try {
             $decoded = jwt_decode($data['token'], Db::secret(), ['exp', 'sub'], 'somoy-dose-action');
+            if (!is_string($decoded['sid'] ?? null) || !c('sessions')->findOne([
+                '_id' => $decoded['sid'], 'user_id' => $decoded['sub'], 'expires_at' => ['$gt' => utc_ms()],
+            ])) {
+                throw new InvalidToken('Session ended');
+            }
             $dose = validated(['on' => $decoded['day'] ?? null, 'at' => $decoded['at'] ?? null,
                 'status' => $data['action'] === 'snooze' ? 'taken' : $data['action']], DoseLog());
             if (!$dose || !is_string($decoded['profile'] ?? null) || !is_string($decoded['event'] ?? null)) {
@@ -187,13 +194,13 @@ function reminder_routes(Router $r): void
             $planIds = array_map('strval', t($decoded['plans'] ?? null) ? $decoded['plans'] : [$decoded['plan'] ?? '']);
             $event = $decoded['event'];
         } catch (InvalidToken|HttpError) {
-            fail(401, 'Open SOMOY to log this dose.');
+            fail(401, 'Open SHOMOY to log this dose.');
         }
         $now = clock_now();
         $today = today($now);
         $crossesMidnight = $dose['on'] === add_days($today, -1) && str_starts_with($event, $today);
         if (!t($profile['routine']['reminders'] ?? null) || ($dose['on'] !== $today && !$crossesMidnight)) {
-            fail(409, 'Open SOMOY to log this dose.');
+            fail(409, 'Open SHOMOY to log this dose.');
         }
         $day = $dose['on'];
         $handled = 0;
