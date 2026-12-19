@@ -127,12 +127,10 @@ async function readDocument(id, docId) {
   return { record, document: withServerFields(drafts.get(docId), documentFrom(record, id, extraction)) };
 }
 
-async function extract(id, record, file, crop) {
+async function extract(id, record, file, crop, allowCloud) {
   const path = reportPath(id, record.id);
   const isPdf = record.content_type === 'application/pdf';
-  // The server reads reports and prescriptions with Gemini; the in-browser reader is only the
-  // offline fallback for setups without a Gemini key.
-  if (record.handwriting_available) {
+  if (allowCloud && record.handwriting_available) {
     return request(`${path}/extract-handwriting`, { method: 'POST', body: !isPdf && crop ? crop : undefined });
   }
   const { readDocumentText } = await import('../lib/report-ocr.mjs');
@@ -160,7 +158,7 @@ async function extract(id, record, file, crop) {
   return body.text ? request(`${path}/extract`, { method: 'POST', body }) : null;
 }
 
-async function createDraft(id, kind, { file, readText, crop }) {
+async function createDraft(id, kind, { file, readText, crop, allowCloud = false }) {
   if (!(file instanceof Blob)) {
     throw new Error(copy('প্রথমে মূল নথির PDF, JPEG বা PNG বেছে নিন।', 'Choose the original PDF, JPEG or PNG first.'));
   }
@@ -177,7 +175,7 @@ async function createDraft(id, kind, { file, readText, crop }) {
     uploads.set(file, record);
     ensurePdfThumbnail(id, record, file).catch(() => {});
   }
-  const extracted = readText ? await extract(id, record, file, crop) : null;
+  const extracted = readText ? await extract(id, record, file, crop, allowCloud) : null;
   const doc = documentFrom(record, id, extracted);
   if (extracted) drafts.set(record.id, structuredClone(doc));
   return doc;
@@ -304,10 +302,10 @@ export const documents = {
   },
   createReportDraft(id, options) { return createDraft(id, 'report', options); },
   createPrescriptionDraft(id, options) { return createDraft(id, 'prescription', options); },
-  async retryPrescriptionRegion(id, docId, crop) {
+  async retryPrescriptionRegion(id, docId, crop, allowCloud = false) {
     const { record } = await readDocument(id, docId);
     const file = await readOriginal(reportPath(id, docId));
-    const data = await extract(id, record, file, crop);
+    const data = await extract(id, record, file, crop, allowCloud);
     const updated = documentFrom(record, id, data);
     drafts.set(docId, updated);
     return updated;
@@ -347,8 +345,9 @@ export const documents = {
       })),
     };
   },
-  async queryAssistant(id, question, language, chatId = null) {
-    const body = chatId ? { question, language, chat_id: chatId } : { question, language };
+  async queryAssistant(id, question, language, chatId = null, allowCloud = false) {
+    const body = { question, language, allow_cloud: allowCloud };
+    if (chatId) body.chat_id = chatId;
     const data = await request(`${profilePath(id)}/assistant`, { method: 'POST', body });
     return { answer: assistantAnswer(data, language), chat: data.chat };
   },
