@@ -12,3 +12,8 @@ __pycache__/
 .pytest_cache/
 /uploads/*
 !/uploads/.gitkeep
+
+/android/.tools/
+/android/build/
+/android/.gradle/
+/android/local.properties
