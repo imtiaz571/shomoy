@@ -16,13 +16,14 @@ function auth_routes(Router $r): void
         'project_id' => trim(env('SOMOY_FIREBASE_PROJECT_ID', 'somoy-auth')),
     ]);
 
-    // Swap a still-valid session for a fresh one, so active users are not signed out.
-    $r->post('/api/auth/refresh', function (Request $req) {
-        $uid = owner($req);
-        if (!valid_oid($uid) || !c('users')->findOne(['_id' => new ObjectId($uid)], ['_id' => 1])) {
-            fail(401, 'Please sign in again.');
+    $r->post('/api/auth/logout', function (Request $req) {
+        $digest = session_digest($req);
+        c('sessions')->deleteOne(['_id' => $digest]);
+        c('push_subscriptions')->deleteMany(['session_id' => $digest]);
+        if (str_starts_with(bearer($req), 'web.')) {
+            session_cookie('');
         }
-        return ['access_token' => access_token($uid)];
+        return ['signed_out' => true];
     });
 
     $r->post('/api/auth/firebase-session', function (Request $req) {
@@ -30,7 +31,7 @@ function auth_routes(Router $r): void
         [$firebaseUid, $email, $displayName] = verified_firebase_user($data['id_token']);
         $users = c('users');
         if ($linked = $users->findOne(['firebase_uid' => $firebaseUid])) {
-            return session($linked);
+            return session($linked, $req);
         }
         if ($existing = $users->findOne(['email' => $email])) {
             $passwordHash = $existing['password_hash'] ?? null;
@@ -39,7 +40,7 @@ function auth_routes(Router $r): void
             }
             if (!password_verify($data['previous_password'], $passwordHash)) {
                 fail(409, ['code' => 'previous_password_required',
-                    'message' => 'Enter your previous SOMOY password to link your existing records.']);
+                    'message' => 'Enter your previous SHOMOY password to link your existing records.']);
             }
             try {
                 $updated = $users->updateOne(['_id' => $existing['_id'], 'password_hash' => $passwordHash,
@@ -49,7 +50,7 @@ function auth_routes(Router $r): void
                 fail(409, 'Account sign-in changed. Sign in again.');
             }
             if ($updated['modified'] || $users->findOne(['_id' => $existing['_id'], 'firebase_uid' => $firebaseUid])) {
-                return session($existing);
+                return session($existing, $req);
             }
             fail(409, 'Account sign-in changed. Sign in again.');
         }
@@ -60,11 +61,11 @@ function auth_routes(Router $r): void
             $user['_id'] = $users->insertOne($user);
         } catch (DuplicateKey) {
             if ($linked = $users->findOne(['firebase_uid' => $firebaseUid])) {
-                return session($linked);
+                return session($linked, $req);
             }
             fail(409, 'Account sign-in changed. Sign in again.');
         }
-        return session($user);
+        return session($user, $req);
     });
 
     $r->get('/api/auth/preferences', function (Request $req) {
