@@ -38,7 +38,7 @@ export function createMedicineDeck({ items, lang, readOnly, isToday, saveDose })
       lang,
       showSnooze: isToday,
       onTake: () => act(index, 'taken'),
-      onSkip: isToday ? undefined : () => act(index, 'skipped'),
+      onSkip: () => act(index, 'skipped'),
       onSnooze: () => act(index, 'snooze'),
     });
   }
