@@ -288,6 +288,7 @@ function FirebaseSession(): array
 function AssistantQuestion(): array
 {
     return model([
+        'allow_cloud' => opt('bool', false),
         'question' => s(1, 320, '\S'),
         'language' => opt(enum(['bn', 'en']), 'bn'),
         'context' => opt(list_of(s(null, 320), null, 4), []),
