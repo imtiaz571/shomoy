@@ -1,5 +1,5 @@
 /**
- * SOMOY Pure Utilities
+ * SHOMOY Pure Utilities
  * Asia/Dhaka calendar dates, safe DOM construction, reference range parsing, and validation.
  */
 
@@ -178,7 +178,7 @@ export function evaluateReferenceRange(resultValue, referenceRange) {
 }
 
 /**
- * Classifies a 24h HH:MM time into SOMOY time-of-day slot.
+ * Classifies a 24h HH:MM time into SHOMOY time-of-day slot.
  * @param {string} timeStr
  * @returns {'morning'|'midday'|'evening'|'night'}
  */
