@@ -187,15 +187,20 @@ export function renderFamilyScreen(ctx) {
         disabled: !isOwner,
         onClick: async () => {
           errEl.textContent = '';
+          if (!accInput.value.trim()) {
+            errEl.textContent = t(lang, 'valRequired');
+            accInput.focus();
+            return;
+          }
           grantBtn.disabled = true;
           try {
             const updated = await SOMOY_API.addMemberShare(member.id, {
-              accountId: accInput.value,
+              accountId: accInput.value.trim(),
               role: roleSelect.value,
             });
             accInput.value = '';
             renderAccessRows(updated);
-            showToast(t(lang, 'actionConfirm'));
+            showToast(lang === 'bn' ? 'শুধু দেখার অনুমতি দেওয়া হয়েছে।' : 'Read-only access granted.');
           } catch (err) {
             errEl.textContent = err.message;
           } finally {
@@ -301,7 +306,7 @@ export function renderFamilyScreen(ctx) {
                 t(lang, 'familySwitchBtn')
               )
             : null,
-          el(
+          isOwner && el(
             'button',
             {
               type: 'button',
