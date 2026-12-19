@@ -210,7 +210,7 @@ function daily_dose_history(array $plans, string $end, DateTimeImmutable $now): 
         }
         $count = array_count_values($statuses);
         $history[] = ['date' => $day, 'taken' => $count['taken'] ?? 0,
-            'skipped' => ($count['skipped'] ?? 0) + ($count['missed'] ?? 0), 'totalActive' => count($statuses)];
+            'skipped' => $count['skipped'] ?? 0, 'missed' => $count['missed'] ?? 0, 'totalActive' => count($statuses)];
     }
     return $history;
 }
