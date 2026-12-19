@@ -277,7 +277,8 @@ export function renderDocumentsScreen(ctx) {
       records = await SOMOY_API.listDocuments(activeMember.id);
       renderDocuments();
     } catch (error) {
-      listWrap.replaceChildren(el('p', { className: 'notice notice-alert', role: 'alert' }, error.message));
+      listWrap.replaceChildren(el('p', { className: 'notice notice-alert', role: 'alert' }, error.message),
+        el('button', { type: 'button', className: 'btn btn-secondary', onClick: loadDocs }, t(lang, 'actionRetry')));
     }
   }
 
@@ -288,40 +289,19 @@ export function renderDocumentsScreen(ctx) {
     listWrap.innerHTML = '';
 
     if (docs.length === 0) {
-      listWrap.appendChild(
-        el(
-          'div',
-          { className: 'empty-state' },
-          el('h2', {}, t(lang, 'docsEmptyTitle')),
-          el('p', {}, t(lang, 'docsEmptyDesc')),
-          el(
-            'div',
-            { className: 'empty-actions' },
-            el(
-              'button',
-              {
-                type: 'button',
-                className: 'btn btn-primary',
-                disabled: isReadOnly,
-                onClick: () => navigate('/reports/upload'),
-              },
-              icon('upload', 'icon-sm'),
-              t(lang, 'actionAddReport')
-            ),
-            el(
-              'button',
-              {
-                type: 'button',
-                className: 'btn btn-secondary',
-                disabled: isReadOnly,
-                onClick: () => navigate('/prescriptions/upload'),
-              },
-              icon('plus', 'icon-sm'),
-              t(lang, 'actionAddPrescription')
-            )
-          )
-        )
-      );
+      const filtered = filters.query || filters.type !== 'all' || filters.status !== 'all';
+      listWrap.append(el('div', { className: 'empty-state' },
+        el('h2', {}, t(lang, 'docsEmptyTitle')),
+        filtered ? el('button', {
+          type: 'button', className: 'btn btn-secondary',
+          onClick: () => {
+            searchInput.value = filters.query = '';
+            typeSelect.value = filters.type = 'all';
+            statusSelect.value = filters.status = 'all';
+            renderDocuments();
+            searchInput.focus();
+          },
+        }, t(lang, 'timelineClearFilters')) : null));
       return;
     }
 
@@ -357,7 +337,7 @@ export function renderDocumentsScreen(ctx) {
           {
             className: 'doc-tile-link',
             href: routeHref(documentTarget(doc)),
-            'aria-label': [title, typeLabel, date, isDraft ? t(lang, 'statusDraft') : null].filter(Boolean).join(', '),
+            'aria-label': [title, typeLabel, date, isDraft ? t(lang, 'actionReview') : null].filter(Boolean).join(', '),
           },
           el('span', { className: 'doc-tile-sizer', 'aria-hidden': 'true' }),
           img,
@@ -377,7 +357,8 @@ export function renderDocumentsScreen(ctx) {
             'span',
             { className: 'doc-tile-caption', 'aria-hidden': 'true' },
             el('span', { className: 'doc-tile-title' }, title),
-            el('span', { className: 'doc-tile-date' }, date)
+            el('span', { className: 'doc-tile-date' }, date),
+            isDraft && !isReadOnly && el('strong', { className: 'doc-review-label' }, t(lang, 'actionReview'))
           )
         ),
         isReadOnly
@@ -403,7 +384,7 @@ export function renderDocumentsScreen(ctx) {
                     },
                   }),
               },
-              icon('moreHorizontal', 'icon-sm')
+              icon('pencil', 'icon-sm')
             )
       );
       if (doc.hasThumbnail) {
@@ -459,9 +440,9 @@ export function renderDocumentsScreen(ctx) {
         el('h1', { className: 'page-title' }, t(lang, 'docsTitle')),
         el('p', { className: 'page-subtitle' }, t(lang, 'docsSubtitle', { member: activeMember.name }))
       ),
-      el(
+      !isReadOnly && el(
         'div',
-        { className: 'page-actions' },
+        { className: 'page-actions care-actions' },
         el(
           'button',
           {
