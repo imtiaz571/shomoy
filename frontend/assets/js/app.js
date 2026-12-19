@@ -1,8 +1,9 @@
 /**
- * SOMOY (সময়) Application Entry Point
+ * SHOMOY (সময়) Application Entry Point
  * Vanilla ES module bootstrap — zero build step. Served from the static frontend/index.html.
  */
 
+import { el } from './lib/utils.js';
 import { SOMOY_API } from './api/index.js';
 import { t } from './i18n/index.js';
 import { currentPath, interceptLinks, legacyHashPath, navigate, parseRoute, replaceRoute } from './router.js';
@@ -11,7 +12,10 @@ import { closeModal, renderNotFoundView, renderPublicShell, renderWorkspaceShell
 const screenCache = new Map();
 function loadScreen(path) {
   if (!screenCache.has(path)) {
-    screenCache.set(path, import(path));
+    screenCache.set(path, import(path).catch(error => {
+      screenCache.delete(path);
+      throw error;
+    }));
   }
   return screenCache.get(path);
 }
@@ -49,8 +53,8 @@ function applyDocumentMeta(lang, theme) {
   document.documentElement.dataset.theme = theme;
   document.title =
     lang === 'bn'
-      ? 'সময় (SOMOY) — পরিবারের স্বাস্থ্য নথি ও ওষুধের রুটিন'
-      : 'SOMOY (সময়) — Family Healthcare Records & Medicine Schedule';
+      ? 'সময় (SHOMOY) — পরিবারের স্বাস্থ্য নথি ও ওষুধের রুটিন'
+      : 'SHOMOY (সময়) — Family Healthcare Records & Medicine Schedule';
 }
 
 function createContext() {
@@ -71,7 +75,7 @@ function createContext() {
       return bootstrapState.activeMember;
     },
     get pendingReviewCount() {
-      return bootstrapState.pendingReviewCount || 0;
+      return badgeMember === bootstrapState.activeMember?.id ? badgeCount : 0;
     },
     async refreshBootstrap() {
       bootstrapState = await SOMOY_API.getBootstrap();
@@ -111,7 +115,8 @@ function createContext() {
       } else {
         renderCurrentRoute();
       }
-      showToast(`${t(this.lang, 'activeMemberLabel')}: ${this.activeMember?.name || ''}`);
+      // The Android shell shows the selection on the avatar row and ring instead.
+      if (!window.somoyAndroid?.ui) showToast(`${t(this.lang, 'activeMemberLabel')}: ${this.activeMember?.name || ''}`);
     },
     async finishSignIn() {
       await this.refreshBootstrap();
@@ -119,6 +124,11 @@ function createContext() {
       returnTo = '/dashboard';
     },
     rerender() {
+      activeWorkspaceShell = null;
+      renderCurrentRoute();
+    },
+    // Reloads the current screen's data and keeps the workspace shell.
+    refresh() {
       renderCurrentRoute();
     },
   };
@@ -180,7 +190,36 @@ const ROOT_TABS = new Set(['dashboard', 'medicines', 'assistant', 'timeline', 'f
 
 let activeWorkspaceShell = null;
 let previousRouteName = null;
-let lastBadgeCount = null;
+let badgeMember = null;
+let badgeCount = 0;
+let lastPath = null;
+
+async function updateBadge() {
+  const member = bootstrapState?.activeMember;
+  if (!member || member.role !== 'owner') return;
+  const seq = renderSeq;
+  try {
+    const drafts = await SOMOY_API.listDocuments(member.id, { status: 'draft' });
+    if (seq !== renderSeq || member.id !== bootstrapState.activeMember?.id) return;
+    const changed = badgeMember === member.id && badgeCount !== drafts.length;
+    badgeMember = member.id;
+    badgeCount = drafts.length;
+    const badge = document.querySelector('#tab-pending-badge, .phone .nav .badge');
+    if (!badge) return;
+    badge.hidden = !badgeCount;
+    badge.textContent = String(badgeCount);
+    badge.setAttribute('aria-label', bootstrapState.preferences.lang === 'bn'
+      ? badgeCount + 'টি যাচাই বাকি' : badgeCount + ' pending reviews');
+    if (changed && badgeCount) {
+      badge.classList.remove('is-popping');
+      void badge.offsetWidth;
+      badge.classList.add('is-popping');
+    }
+  } catch {
+    // An unavailable count must not block navigation.
+    if (seq === renderSeq) document.getElementById('tab-pending-badge')?.setAttribute('hidden', '');
+  }
+}
 let renderSeq = 0;
 
 function getTransitionClass(prevName, nextName) {
@@ -192,9 +231,41 @@ function getTransitionClass(prevName, nextName) {
   return 'screen-enter-pop';
 }
 
+function showLoadError() {
+  const bn = document.documentElement.lang === 'bn';
+  const retry = el('button', { type: 'button', className: 'btn btn-primary', onClick: () => location.reload() },
+    bn ? 'আবার চেষ্টা করুন' : 'Retry');
+  appRoot.replaceChildren(el('main', { id: 'main-content', className: 'public-container stack' },
+    el('h1', { className: 'page-title', role: 'alert' }, bn ? 'পাতাটি খোলা যায়নি' : 'This page couldn’t load'),
+    el('p', {}, bn ? 'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।' : 'Check your connection and try again.'), retry));
+  retry.focus();
+}
+
 async function renderCurrentRoute() {
   if (!appRoot || !bootstrapState) return;
   const seq = ++renderSeq;
+  try {
+    await drawRoute(seq);
+    if (seq !== renderSeq) return;
+    const main = appRoot.querySelector('main');
+    const heading = main?.querySelector('h1');
+    if (lastPath !== currentPath()) {
+      if (lastPath !== null && main && !main.contains(document.activeElement)) {
+        const target = heading || main;
+        target.tabIndex = -1;
+        target.focus({ preventScroll: true });
+      }
+      const announcer = document.getElementById('sr-announcer');
+      if (announcer) announcer.textContent = heading?.textContent || document.title;
+      lastPath = currentPath();
+    }
+    if (parseRoute().scope === 'workspace') updateBadge();
+  } catch {
+    if (seq === renderSeq) showLoadError();
+  }
+}
+
+async function drawRoute(seq) {
   closeModal(true);
   if (activeCleanup) {
     activeCleanup();
@@ -211,7 +282,7 @@ async function renderCurrentRoute() {
 
   // Signed-in people opening the site go straight to their dashboard. Replacing the history entry keeps
   // Back from returning to the home page, which would only redirect again.
-  if (route.name === 'home' && ctx.session.signedIn) {
+  if (route.name === 'home' && ctx.session.signedIn && route.query.preview !== '1') {
     replaceRoute('/dashboard');
     return;
   }
@@ -223,30 +294,32 @@ async function renderCurrentRoute() {
   }
 
   if (route.scope === 'workspace' && !ctx.activeMember && !['family', 'account', 'welcome'].includes(route.name)) {
-    navigate('/welcome');
+    replaceRoute('/welcome');
     return;
   }
 
   if (route.scope === 'workspace' && route.query.id && route.query.id !== ctx.activeMember?.id
     && ctx.members.some(member => member.id === route.query.id)) {
-    SOMOY_API.updatePreferences({ activeMemberId: route.query.id }).then(async () => {
-      await ctx.refreshBootstrap();
-      renderCurrentRoute();
-    });
+    await SOMOY_API.updatePreferences({ activeMemberId: route.query.id });
+    await ctx.refreshBootstrap();
+    if (seq === renderSeq) await renderCurrentRoute();
     return;
   }
 
   if (route.name === 'documents' && route.query.record && ctx.activeMember) {
-    SOMOY_API.getDocument(ctx.activeMember.id, route.query.record, { includePreview: false }).then(({ document: record }) => {
-      navigate(`/${record.type === 'report' ? 'reports' : 'prescriptions'}/${record.id}`);
-    }).catch(error => {
+    try {
+      const { document: record } = await SOMOY_API.getDocument(ctx.activeMember.id, route.query.record, { includePreview: false });
+      if (seq === renderSeq) navigate('/' + (record.type === 'report' ? 'reports' : 'prescriptions') + '/' + record.id);
+    } catch (error) {
+      if (seq !== renderSeq) return;
       showToast(error.message, 'error');
       navigate('/documents');
-    });
+    }
     return;
   }
 
-  const screenResult = await renderScreenForRoute(ctx, route);
+  const mobile = route.scope === 'workspace' && window.somoyAndroid?.ui;
+  const screenResult = mobile?.screen?.(ctx, route) ?? await renderScreenForRoute(ctx, route);
   if (seq !== renderSeq) return;
   let screenNode;
   if (screenResult && !(screenResult instanceof Node) && screenResult.node instanceof Node) {
@@ -263,9 +336,10 @@ async function renderCurrentRoute() {
     const canReuseShell =
       activeWorkspaceShell &&
       document.body.contains(activeWorkspaceShell) &&
-      activeWorkspaceShell.dataset.shellLang === ctx.lang &&
       activeWorkspaceShell.dataset.shellTheme === ctx.theme &&
-      activeWorkspaceShell.dataset.shellMember === (ctx.activeMember?.id || '');
+      // The Android shell updates its language and member-dependent controls on every route change.
+      (mobile || (activeWorkspaceShell.dataset.shellLang === ctx.lang &&
+        activeWorkspaceShell.dataset.shellMember === (ctx.activeMember?.id || '')));
 
     if (canReuseShell && typeof activeWorkspaceShell.updateRoute === 'function') {
       activeWorkspaceShell.updateRoute(route, screenNode, transitionClass);
@@ -274,7 +348,7 @@ async function renderCurrentRoute() {
       return;
     }
 
-    const shell = renderWorkspaceShell({ ctx, route, content: screenNode });
+    const shell = mobile ? mobile.shell(ctx, route, screenNode) : renderWorkspaceShell({ ctx, route, content: screenNode });
     activeWorkspaceShell = shell;
     appRoot.innerHTML = '';
     appRoot.appendChild(shell);
@@ -307,10 +381,10 @@ function playAtomsSplash(lang) {
   const overlay = document.createElement('div');
   overlay.className = 'somoy-splash-overlay';
   overlay.setAttribute('aria-hidden', 'true');
-  const chars = ['S', 'O', 'M', 'O', 'Y']
+  const chars = ['S', 'H', 'O', 'M', 'O', 'Y']
     .map((ch, idx) => `<span class="splash-char" style="--char-i:${idx}">${ch}</span>`)
     .join('');
-  const subtitle = lang === 'bn' ? 'সময় · পারিবারিক স্বাস্থ্য' : 'SOMOY · Family Health';
+  const subtitle = lang === 'bn' ? 'সময় · পারিবারিক স্বাস্থ্য' : 'SHOMOY · Family Health';
   overlay.innerHTML = `
     <div class="splash-wordmark-stage">
       <span class="splash-pebble-dot"></span>
@@ -320,15 +394,31 @@ function playAtomsSplash(lang) {
   `;
   document.body.appendChild(overlay);
 
-  const dismiss = () => {
+  // The Android app draws its first screen almost at once, which cut the wordmark off before it
+  // finished. There the splash plays to its end (last letter and dot land by ~1.6 s) unless tapped.
+  const started = Date.now();
+  const minimum = window.somoyAndroid?.ui ? 1800 : 0;
+  const leave = () => {
     if (overlay.classList.contains('is-leaving')) return;
     overlay.classList.add('is-leaving');
+    // Replay the first screen's entrance, which ran unseen under the splash.
+    const first = minimum && document.querySelector('.somoy-app .viewport > .screen.active');
+    if (first && !first.classList.contains('stay')) {
+      first.classList.remove('active');
+      void first.offsetWidth;
+      first.classList.add('active');
+    }
     overlay.addEventListener('animationend', event => {
       if (event.target === overlay) overlay.remove();
     });
     window.setTimeout(() => overlay.remove(), 600);
   };
-  overlay.addEventListener('click', dismiss, { once: true });
+  const dismiss = () => {
+    const wait = minimum - (Date.now() - started);
+    if (wait > 0) window.setTimeout(leave, wait);
+    else leave();
+  };
+  overlay.addEventListener('click', leave, { once: true });
   window.setTimeout(dismiss, 8000);
   return dismiss;
 
@@ -337,10 +427,9 @@ function playAtomsSplash(lang) {
 async function boot() {
   const dismissSplash = playAtomsSplash(document.documentElement.lang === 'en' ? 'en' : 'bn');
   try { await SOMOY_API.initFromServer(); }
-  catch (error) { showToast(error.message, 'error'); }
+  catch { dismissSplash(); showLoadError(); return; }
   bootstrapState = await SOMOY_API.getBootstrap();
   applyDocumentMeta(bootstrapState.preferences.lang, bootstrapState.preferences.theme);
-  lastBadgeCount = bootstrapState.pendingReviewCount || 0;
 
   // Old #/app/… bookmarks and links move to their clean address before the first screen is drawn.
   const legacy = legacyHashPath(window.location.hash);
@@ -354,22 +443,10 @@ async function boot() {
       renderCurrentRoute();
       return;
     }
-    const badge = document.getElementById('tab-pending-badge');
-    if (badge) {
-      const count = bootstrapState.pendingReviewCount || 0;
-      const changed = count !== lastBadgeCount;
-      lastBadgeCount = count;
-      badge.textContent = String(count);
-      badge.hidden = count <= 0;
-      if (changed && count > 0) {
-        badge.classList.remove('is-popping');
-        void badge.offsetWidth;
-        badge.classList.add('is-popping');
-      }
-    }
+    updateBadge();
   });
   try { await renderCurrentRoute(); }
   finally { dismissSplash(); }
 }
 
-boot();
+boot().catch(showLoadError);
