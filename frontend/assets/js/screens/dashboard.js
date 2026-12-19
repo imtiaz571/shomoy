@@ -54,6 +54,7 @@ export function renderDashboardScreen(ctx) {
   let lastRemainingCount = null;
 
   const controlsSlot = el('div', { className: 'week-strip-wrap' });
+  const daySummary = window.somoyAndroid && el('div', { className: 'day-summary' });
   const heroSlot = el('div', { className: 'atoms-hero-slot' });
   const sectionsSlot = el('div', { className: 'atoms-sections-slot' });
 
@@ -70,7 +71,7 @@ export function renderDashboardScreen(ctx) {
       navigate(path);
     };
     openModal({
-      title: lang === 'bn' ? 'সময় (SOMOY) পরিচর্যাকারী নির্দেশিকা' : 'SOMOY Caregiver Guide',
+      title: lang === 'bn' ? 'সময় (SHOMOY) পরিচর্যাকারী নির্দেশিকা' : 'SHOMOY Caregiver Guide',
       content: [
         el(
           'p',
@@ -123,6 +124,7 @@ export function renderDashboardScreen(ctx) {
       'div',
       {
         className: `atoms-section-body-outer ${isOpen ? '' : 'is-collapsed'}`,
+        inert: !isOpen,
         'aria-hidden': isOpen ? 'false' : 'true',
       },
       bodyInner
@@ -140,6 +142,7 @@ export function renderDashboardScreen(ctx) {
           openSections[key] = next;
           headerBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
           bodyOuter.classList.toggle('is-collapsed', !next);
+          bodyOuter.inert = !next;
           bodyOuter.setAttribute('aria-hidden', next ? 'false' : 'true');
         },
       },
@@ -160,6 +163,7 @@ export function renderDashboardScreen(ctx) {
     const section = el(
       'section',
       {
+        dataset: { section: key },
         className: `atoms-section-card ${animateEnter ? 'is-entering' : ''}`,
       },
       headerBtn,
@@ -198,7 +202,15 @@ export function renderDashboardScreen(ctx) {
     });
 
     controlsSlot.innerHTML = '';
+    if (!isReadOnly) {
+      controlsSlot.append(el('div', { className: 'page-actions care-actions' },
+        el('a', { className: 'btn btn-primary', href: routeHref('/reports/upload') },
+          icon('upload', 'icon-sm'), t(lang, 'actionAddReport')),
+        el('a', { className: 'btn btn-secondary', href: routeHref('/prescriptions/upload') },
+          icon('plus', 'icon-sm'), t(lang, 'actionAddPrescription'))));
+    }
     controlsSlot.appendChild(weekStrip);
+    if (daySummary) controlsSlot.prepend(daySummary);
     controlsSlot.appendChild(toggleRow);
 
     container.appendChild(controlsSlot);
@@ -216,6 +228,27 @@ export function renderDashboardScreen(ctx) {
 
       const dayDoses = data.doses;
       const takenCount = dayDoses.filter((d) => d.log?.status === 'taken').length;
+      if (daySummary) {
+        const total = dayDoses.length;
+        const number = new Intl.NumberFormat(lang);
+        const date = formatDateLocalized(selectedDate, lang);
+        const today = selectedDate === data.today;
+        daySummary.replaceChildren(el('div', {},
+          el('h2', {}, today ? (lang === 'bn' ? 'আজ' : 'Today') : date),
+          el('p', {}, today ? date : t(lang, 'navMedicines'))));
+        if (total) {
+          const ring = el('div', { className: 'dose-ring' },
+            el('strong', {}, `${number.format(takenCount)}/${number.format(total)}`));
+          ring.style.setProperty('--taken', (100 * takenCount / total) + '%');
+          daySummary.append(el('div', { className: 'dose-progress' },
+            el('span', {}, lang === 'bn' ? 'ডোজ নেওয়া হয়েছে' : 'Doses taken'), ring));
+        }
+        if (isFirstRender) {
+          openSections.review = data.awaitingReview.length > 0;
+          openSections.refill = data.refillAlerts.length > 0;
+          openSections.recent = false;
+        }
+      }
       const pendingDoses = dayDoses.filter((d) => !d.log?.status);
       const remainingCount = pendingDoses.length;
       const firstDose = pendingDoses.find(dose => !dose.upcoming) || pendingDoses[0] || null;
@@ -225,102 +258,50 @@ export function renderDashboardScreen(ctx) {
       isFirstRender = false;
 
       // 2. Featured dose cards
-      const heroHeadlineText = (nextDose) => nextDose
-        ? formatHeroDoseHeadline(lang, nextDose.schedule)
-        : dayDoses.length > 0
-          ? lang === 'bn'
-            ? 'আজকের সব ডোজ নেওয়া হয়েছে'
-            : 'All doses taken today'
-          : lang === 'bn'
-            ? 'আজকের কোনো ডোজ নেই'
-            : 'No doses scheduled';
+      const heroHeadlineText = (nextDose) => {
+        if (nextDose) {
+          const sch = nextDose.schedule;
+          return daySummary || selectedDate !== data.today
+            ? [sch.medicineName, sch.strength].filter(Boolean).join(' ')
+            : formatHeroDoseHeadline(lang, sch);
+        }
+        if (!dayDoses.length) return lang === 'bn' ? 'কোনো ডোজ নেই' : 'No doses scheduled';
+        if (takenCount < dayDoses.length) return lang === 'bn' ? 'আর কোনো ডোজ বাকি নেই' : 'No pending doses';
+        return lang === 'bn' ? 'সব ডোজ নেওয়া হয়েছে' : 'All doses taken';
+      };
 
-      const heroCaptionText = (nextDose) => nextDose
-        ? lang === 'bn'
-          ? `${nextDose.schedule.time} · ${nextDose.schedule.mealInstructions || 'নিয়মিত রুটিন ধরে রাখতে'}`
-          : `${nextDose.schedule.time} · ${nextDose.schedule.mealInstructions ? nextDose.schedule.mealInstructions.toLowerCase() : 'to stay on track'}`
-        : dayDoses.length > 0
-          ? lang === 'bn'
-            ? `${takenCount}/${dayDoses.length} সম্পন্ন · রুটিন ঠিক আছে`
-            : `${takenCount} of ${dayDoses.length} completed · on track`
-          : lang === 'bn'
-            ? 'নতুন প্রেসক্রিপশন বা সময়সূচি যোগ করুন'
-            : 'add a prescription or schedule to track';
+      const heroCaptionText = (nextDose) => {
+        if (nextDose) {
+          const sch = nextDose.schedule;
+          return [sch.time, sch.dose, sch.mealInstructions].filter(Boolean).join(' · ');
+        }
+        if (dayDoses.length) {
+          return lang === 'bn' ? `${takenCount}/${dayDoses.length} ডোজ নেওয়া হয়েছে` : `${takenCount} of ${dayDoses.length} doses taken`;
+        }
+        return isReadOnly ? t(lang, 'medsNoDoses') : lang === 'bn'
+          ? 'প্রেসক্রিপশন বা ওষুধ যোগ করুন'
+          : 'Add a prescription or medicine';
+      };
 
       const heroMemberLine = data.member.name;
 
-      const openPebbleMenu = (nextDose) => {
-        const actionsList = [];
-        if (nextDose && !isReadOnly && !nextDose.upcoming) {
-          actionsList.push(
-            el(
-              'button',
-              {
-                type: 'button',
-                className: 'more-sheet-item',
-                onClick: () => {
-                  closeModal(true);
-                  handleMarkTaken(nextDose.schedule);
-                },
-              },
-              el('span', { className: 'more-sheet-item-left' }, icon('check'), el('span', {}, t(lang, 'btnTakeDose'))),
-              el('span', { className: 'mono', style: 'font-size: 0.8rem; color: var(--ink-muted);' }, nextDose.schedule.time)
-            )
-          );
-          actionsList.push(
-            el(
-              'button',
-              {
-                type: 'button',
-                className: 'more-sheet-item',
-                onClick: async () => {
-                  closeModal();
-                  await SOMOY_API.logDose(activeMember.id, nextDose.schedule.id, selectedDate, 'skipped');
-                  showToast(`${nextDose.schedule.medicineName}: ${t(lang, 'doseSkipped')}`);
-                  load();
-                },
-              },
-              el('span', { className: 'more-sheet-item-left' }, icon('close'), el('span', {}, t(lang, 'btnSkipDose'))),
-              icon('chevronRight', 'icon-sm')
-            )
-          );
+      async function skipDose(sch) {
+        try {
+          await SOMOY_API.logDose(activeMember.id, sch.id, selectedDate, 'skipped');
+          showToast(`${sch.medicineName}: ${t(lang, 'doseSkipped')}`);
+          load({ animateChipPop: true });
+        } catch (error) {
+          showToast(error.message, 'error');
         }
-        actionsList.push(
-          el(
-            'button',
-            {
-              type: 'button',
-              className: 'more-sheet-item',
-              onClick: () => {
-                closeModal();
-                navigate('/medicines');
-              },
-            },
-            el('span', { className: 'more-sheet-item-left' }, icon('medicines'), el('span', {}, t(lang, 'dashViewAllMeds'))),
-            icon('chevronRight', 'icon-sm')
-          ),
-          el(
-            'button',
-            {
-              type: 'button',
-              className: 'more-sheet-item',
-              disabled: isReadOnly,
-              onClick: () => {
-                closeModal();
-                navigate('/prescriptions/upload');
-              },
-            },
-            el('span', { className: 'more-sheet-item-left' }, icon('plusCircle'), el('span', {}, t(lang, 'actionAddPrescription'))),
-            icon('chevronRight', 'icon-sm')
-          )
-        );
-        openModal({
-          title: nextDose
-            ? `${nextDose.schedule.medicineName}${nextDose.schedule.strength ? ' ' + nextDose.schedule.strength : ''}`
-            : data.member.name,
-          content: el('div', { className: 'more-sheet-list' }, ...actionsList),
-        });
-      };
+      }
+
+      const skipButton = (item) => item && !isReadOnly && !item.upcoming && !item.log?.status
+        ? el('button', {
+            type: 'button', className: 'btn btn-secondary btn-sm skip-dose',
+            'aria-label': [t(lang, 'btnSkipDose'), item.schedule.medicineName, item.schedule.time].join(' '),
+            onClick: () => skipDose(item.schedule),
+          }, t(lang, 'btnSkipDose'))
+        : null;
 
       async function handleMarkTaken(sch) {
         // Show the result right away and save in the background. If saving fails,
@@ -364,7 +345,7 @@ export function renderDashboardScreen(ctx) {
         });
       }
 
-      const createChip = (dose, inline = false) => {
+      const createChip = (inline = false) => {
         const label = lang === 'bn'
           ? `বাকি ডোজ: ${remainingCount}`
           : `${remainingCount} remaining dose${remainingCount === 1 ? '' : 's'}`;
@@ -375,7 +356,7 @@ export function renderDashboardScreen(ctx) {
             className: `atoms-hero-brand-chip ${inline ? 'is-inline' : ''} ${shouldEnter && !inline ? 'is-entering' : ''} ${animateChipPop ? 'is-popping' : ''}`,
             'aria-label': label,
             title: label,
-            onClick: () => openPebbleMenu(dose),
+            onClick: () => navigate('/medicines'),
           },
           icon('bolt', 'icon-sm'),
           el('span', {
@@ -405,19 +386,15 @@ export function renderDashboardScreen(ctx) {
           el(
             'article',
             { className: `atoms-hero-pebble ${shouldEnter ? 'is-entering' : ''}` },
-            el(
-              'button',
-              {
-                type: 'button',
-                className: 'atoms-pebble-dots',
-                'aria-label': lang === 'bn' ? 'ডোজ অপশন' : 'Dose options',
-                onClick: () => openPebbleMenu(nextDose),
-              },
-              icon('moreHorizontal', 'icon-sm')
-            ),
-            createChip(nextDose),
+            skipButton(nextDose),
+            daySummary && nextDose
+              ? el('span', { className: 'dose-clock' }, icon('clock'), nextDose.schedule.time)
+              : null,
+            daySummary ? null : createChip(),
             el('h2', { className: 'atoms-hero-serif' }, heroHeadlineText(nextDose)),
-            el('p', { className: 'atoms-hero-caption' }, heroCaptionText(nextDose)),
+            daySummary && nextDose
+              ? el('p', { className: 'atoms-hero-caption' }, [nextDose.schedule.dose, nextDose.schedule.mealInstructions].filter(Boolean).join(' · '))
+              : el('p', { className: 'atoms-hero-caption' }, heroCaptionText(nextDose)),
             el('p', { className: 'atoms-hero-serif atoms-hero-serif-sub' }, heroMemberLine),
             heroTakeBtn
           )
@@ -475,7 +452,8 @@ export function renderDashboardScreen(ctx) {
             el(
               'div',
               { className: 'toolbar-group' },
-              createChip(nextDose, true),
+              createChip(true),
+              skipButton(nextDose),
               nextDose && !isReadOnly && !nextDose.upcoming
                 ? el(
                     'button',
@@ -497,7 +475,7 @@ export function renderDashboardScreen(ctx) {
       const dosesBody = el('div', { className: 'row-list' });
       if (dayDoses.length === 0) {
         dosesBody.appendChild(
-          el('div', { className: 'atoms-section-empty' }, el('p', {}, t(lang, 'dashNoDosesToday')))
+          el('div', { className: 'atoms-section-empty' }, el('p', {}, t(lang, 'medsNoDoses')))
         );
       } else {
         const slotOrder = ['morning', 'midday', 'evening', 'night'];
@@ -507,17 +485,11 @@ export function renderDashboardScreen(ctx) {
             const sch = item.schedule;
             const status = item.log?.status || null;
             const doTake = () => handleMarkTaken(sch);
-            const doSkip = async () => {
-              await SOMOY_API.logDose(activeMember.id, sch.id, selectedDate, 'skipped');
-              showToast(`${sch.medicineName}: ${t(lang, 'doseSkipped')}`);
-              load({ animateChipPop: true });
-            };
-
             const statusTag =
               status === 'taken'
                 ? el('span', { className: 'state-tag state-confirmed' }, t(lang, 'doseTaken'))
-                : status === 'skipped'
-                  ? el('span', { className: 'state-tag state-alert' }, t(lang, 'doseSkipped'))
+                : status === 'skipped' || status === 'missed'
+                  ? el('span', { className: 'state-tag state-alert' }, t(lang, status === 'missed' ? 'doseMissed' : 'doseSkipped'))
                   : null;
 
             dosesBody.appendChild(
@@ -549,18 +521,7 @@ export function renderDashboardScreen(ctx) {
                   'div',
                   { className: 'dose-actions' },
                   statusTag,
-                  !isReadOnly && !item.upcoming && !status
-                    ? el(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'btn btn-ghost btn-sm',
-                          'aria-label': `${t(lang, 'btnSkipDose')} ${sch.medicineName} ${sch.time}`,
-                          onClick: doSkip,
-                        },
-                        t(lang, 'btnSkipDose')
-                      )
-                    : null
+                  skipButton(item)
                 )
               )
             );
@@ -582,18 +543,7 @@ export function renderDashboardScreen(ctx) {
         footerLink: el(
           'div',
           { className: 'atoms-section-footer' },
-          el('a', { className: 'atoms-inline-link', href: routeHref('/medicines') }, t(lang, 'dashViewAllMeds')),
-          !isReadOnly
-            ? el(
-                'button',
-                {
-                  type: 'button',
-                  className: 'atoms-inline-link',
-                  onClick: () => navigate('/prescriptions/upload'),
-                },
-                `+ ${t(lang, 'actionAddPrescription')}`
-              )
-            : null
+          el('a', { className: 'atoms-inline-link', href: routeHref('/medicines') }, t(lang, 'dashViewAllMeds'))
         ),
       });
 
