@@ -53,7 +53,10 @@ export function renderTimelineScreen(ctx) {
           { className: 'page-header-copy' },
           el('h1', { className: 'page-title' }, t(lang, 'timelineTitle')),
           el('p', { className: 'page-subtitle' }, t(lang, 'timelineSubtitle', { member: data.member.name }))
-        )
+        ),
+        activeMember.role === 'owner' && el('a', {
+          className: 'btn btn-primary', href: routeHref('/reports/upload'),
+        }, icon('upload', 'icon-sm'), t(lang, 'actionAddReport'))
       )
     );
 
@@ -308,6 +311,11 @@ export function renderTimelineScreen(ctx) {
           onChange: (e) => {
             const nextVal = /** @type {HTMLInputElement} */ (e.target).value;
             if (nextVal === getValue()) return;
+            if ((getMin() && nextVal && nextVal < getMin()) || (getMax() && nextVal > getMax())) {
+              e.target.reportValidity();
+              e.target.value = getValue();
+              return;
+            }
             setValue(nextVal);
             applyFilters({ animate: true });
           },
@@ -464,7 +472,12 @@ export function renderTimelineScreen(ctx) {
 
       if (docs.length === 0) {
         chronoResultsWrap.appendChild(
-          el('div', { className: 'empty-state' }, el('p', {}, t(lang, 'timelineEmptyDocs')))
+          el('div', { className: 'empty-state' },
+            el('p', {}, data.documents.length ? t(lang, 'timelineEmptyDocs')
+              : lang === 'bn' ? 'এখনও কোনো নথি নিশ্চিত করা হয়নি।' : 'No confirmed records yet.'),
+            data.documents.length
+              ? el('button', { type: 'button', className: 'btn btn-secondary', onClick: () => clearBtn.click() }, t(lang, 'timelineClearFilters'))
+              : el('a', { className: 'btn btn-secondary', href: routeHref('/documents') }, t(lang, 'navDocuments')))
         );
       } else {
         const list = el('div', { className: 'timeline-list' });
