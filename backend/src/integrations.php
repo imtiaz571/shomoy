@@ -476,7 +476,7 @@ function upcoming_events(array $plan, DateTimeImmutable $now): array
 }
 
 /** One notification for every medicine of a profile due at the same moment. */
-function group_payload(array $profile, string $kind, string $at, string $marker, array $items, DateTimeImmutable $now): array
+function group_payload(array $profile, string $kind, string $at, string $marker, array $items, DateTimeImmutable $now, string $sessionId): array
 {
     $date = $items[0][2]['on'] ?? today($now);
     $labels = [];
@@ -501,7 +501,7 @@ function group_payload(array $profile, string $kind, string $at, string $marker,
         'report_id' => count($reports) === 1 ? reset($reports) : null];
     if ($kind === 'dose') {
         $planIds = array_map(fn($item) => (string)$item[0]['_id'], $items);
-        $payload['action_token'] = jwt_encode(['aud' => 'somoy-dose-action', 'sub' => $profile['user_id'],
+        $payload['action_token'] = jwt_encode(['aud' => 'somoy-dose-action', 'sub' => $profile['user_id'], 'sid' => $sessionId,
             'profile' => (string)$profile['_id'], 'plan' => $planIds[0], 'plans' => $planIds, 'day' => $date, 'at' => $at,
             'event' => $marker, 'exp' => $now->getTimestamp() + 7200], Db::secret());
     }
