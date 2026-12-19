@@ -4,11 +4,24 @@ import { navigate, routeHref } from '../router.js';
 import { icon, showToast } from '../components/ui.js';
 import { SOMOY_API } from '../api/index.js';
 
+function passwordControl(input, lang) {
+  const label = () => input.type === 'password'
+    ? (lang === 'bn' ? 'দেখান' : 'Show') : (lang === 'bn' ? 'লুকান' : 'Hide');
+  const toggle = el('button', {
+    type: 'button', className: 'password-toggle', 'aria-controls': input.id,
+    onClick: () => {
+      input.type = input.type === 'password' ? 'text' : 'password';
+      toggle.textContent = label();
+    },
+  }, label());
+  return el('div', { className: 'password-control' }, input, toggle);
+}
+
 export function renderAuthPage(ctx) {
   const { lang } = ctx;
   let busy = false;
   let linking = false;
-  SOMOY_API.prepareGoogleSignIn().catch(() => {});
+  if (!window.somoyAndroid) SOMOY_API.prepareGoogleSignIn().catch(() => {});
 
   const emailInput = el('input', {
     id: 'auth-email', type: 'email', className: 'input', autocomplete: 'username', required: true,
@@ -43,6 +56,8 @@ export function renderAuthPage(ctx) {
     cancel.hidden = !active;
     emailInput.disabled = active;
     passwordInput.value = '';
+    passwordInput.type = 'password';
+    passwordInput.nextElementSibling.textContent = lang === 'bn' ? 'দেখান' : 'Show';
     passwordLabel.textContent = t(lang, active ? 'authPreviousPassword' : 'authPasswordLabel');
     submit.textContent = t(lang, active ? 'authLinkAccount' : 'navSignIn');
   }
@@ -89,7 +104,7 @@ export function renderAuthPage(ctx) {
     },
   },
   emailField,
-  el('div', { className: 'field' }, passwordLabel, passwordInput),
+  el('div', { className: 'field' }, passwordLabel, passwordControl(passwordInput, lang)),
   errorBanner, status, submit, cancel, separator, google);
 
   return el('div', { className: 'public-container' },
@@ -103,11 +118,11 @@ export function renderRegisterPage(ctx) {
   const { lang } = ctx;
   let busy = false;
   let careMode = 'self';
-  SOMOY_API.prepareGoogleSignIn().catch(() => {});
+  if (!window.somoyAndroid) SOMOY_API.prepareGoogleSignIn().catch(() => {});
 
   const field = (id, label, type, autocomplete, extra = {}) => {
     const input = el('input', { id, type, className: 'input', autocomplete, required: true, ...extra });
-    return [input, el('div', { className: 'field' }, el('label', { className: 'field-label', for: id }, label), input)];
+    return [input, el('div', { className: 'field' }, el('label', { className: 'field-label', for: id }, label), type === 'password' ? passwordControl(input, lang) : input)];
   };
   const [nameInput, nameField] = field('reg-name', t(lang, 'authNameLabel'), 'text', 'name');
   const [emailInput, emailField] = field('reg-email', t(lang, 'authEmailLabel'), 'email', 'email');
@@ -121,6 +136,24 @@ export function renderRegisterPage(ctx) {
     type: 'button', className: 'btn btn-secondary auth-google',
     onClick: () => googleSignIn(),
   }, t(lang, 'authGoogle'));
+
+  const hint = el('span', { id: 'password-hint', className: 'field-help' }, t(lang, 'authPasswordShort'));
+  passwordInput.setAttribute('aria-describedby', hint.id);
+  passwordField.append(hint);
+  function validatePasswords() {
+    const short = passwordInput.value.length > 0 && passwordInput.value.length < 6;
+    const mismatch = confirmInput.value !== '' && confirmInput.value !== passwordInput.value;
+    passwordInput.setAttribute('aria-invalid', String(short));
+    hint.classList.toggle('field-error', short);
+    confirmInput.setCustomValidity(mismatch ? t(lang, 'authPasswordMismatch') : '');
+    confirmInput.setAttribute('aria-invalid', String(mismatch));
+    mismatchMessage.hidden = !mismatch;
+  }
+  const mismatchMessage = el('span', { id: 'password-error', className: 'field-error', hidden: true, role: 'alert' },
+    t(lang, 'authPasswordMismatch'));
+  confirmInput.setAttribute('aria-describedby', mismatchMessage.id);
+  confirmField.append(mismatchMessage);
+  for (const input of [passwordInput, confirmInput]) input.addEventListener('input', validatePasswords);
 
   const choices = [['self', 'careSelf'], ['family', 'careFamily'], ['both', 'careBoth']].map(([mode, key]) => {
     const radio = el('input', {
@@ -189,8 +222,8 @@ export function renderRegisterPage(ctx) {
   card.append(
     el('h1', { id: 'auth-title', className: 'page-title' }, t(lang, 'authRegisterTitle')),
     el('form', { className: 'form-stack', onSubmit: register },
-      nameField, emailField, passwordField, confirmField, careGroup, errorBanner, status, submit,
-      el('p', { className: 'auth-separator' }, t(lang, 'authOr')), google),
+      google, el('p', { className: 'auth-separator' }, t(lang, 'authOr')),
+      nameField, emailField, passwordField, confirmField, careGroup, errorBanner, status, submit),
     el('a', { className: 'btn btn-ghost', href: routeHref('/sign-in') }, t(lang, 'authHaveAccount')));
 
   return el('div', { className: 'public-container' },
@@ -202,15 +235,22 @@ export function renderAccountScreen(ctx) {
   const { lang, theme, session } = ctx;
   const account = session.account;
 
+  const accountCode = el('code', { className: 'mono account-code' }, account.id);
+
   async function handleCopyId() {
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(account.id);
+        showToast(t(lang, 'copiedToast'));
+        return;
       }
-      showToast(t(lang, 'copiedToast'));
-    } catch {
-      showToast(account.id);
-    }
+    } catch { /* A WebView may block clipboard access. */ }
+    const range = document.createRange();
+    range.selectNodeContents(accountCode);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    showToast(lang === 'bn' ? 'আইডি চেপে ধরে কপি করুন।' : 'Press and hold the ID to copy it.');
   }
 
   return el(
@@ -223,7 +263,8 @@ export function renderAccountScreen(ctx) {
         'div',
         { className: 'page-header-copy' },
         el('h1', { className: 'page-title' }, t(lang, 'accountTitle'))
-      )
+      ),
+      el('a', { className: 'btn btn-secondary btn-sm', href: routeHref('/?preview=1') }, t(lang, 'navPublicSite'))
     ),
     el(
       'section',
@@ -256,7 +297,7 @@ export function renderAccountScreen(ctx) {
         el(
           'div',
           { className: 'toolbar-group' },
-          el('code', { className: 'mono', style: 'font-size: 0.95rem; font-weight: 600;' }, account.id),
+          accountCode,
           el(
             'button',
             {
@@ -347,7 +388,9 @@ export function renderAccountScreen(ctx) {
             type: 'button',
             className: 'btn btn-secondary',
             onClick: async () => {
-              await SOMOY_API.signOut();
+              const revoked = await SOMOY_API.signOut();
+              if (!revoked) showToast(lang === 'bn' ? 'এই ডিভাইস থেকে সাইন আউট হয়েছে। সার্ভারে সেশন ও রিমাইন্ডার বন্ধ হয়েছে কি না যাচাই করা যায়নি।'
+                : 'Signed out here. Could not confirm server sign-out or reminder cleanup.', 'error');
               await ctx.refreshBootstrap();
               navigate('/');
             },
