@@ -1,0 +1,494 @@
+/* Bundled only in the Android WebView. Colors follow the shared theme. */
+:root { --touch:48px; }
+html { scroll-padding-block: 5rem 7rem; }
+:is(.member-select,.atoms-switch-label,.btn,.utility-btn,.starter-btn,.atoms-inline-link) {
+  min-height: var(--touch);
+}
+:is(.atoms-icon-circle,.member-avatar-pebble,.atoms-help-btn,.atoms-pebble-dots,.utility-theme) {
+  width: var(--touch);
+  height: var(--touch);
+  flex-shrink: 0;
+}
+.atoms-inline-link { display: inline-flex; align-items: center; }
+.week-strip { padding-bottom: 0; border: none; gap: .25rem; }
+.week-day-btn { border-radius: 1.4rem; min-height: 3.9rem; gap: .15rem; }
+.week-day-btn:not(.is-active) { background: var(--bg-surface); }
+.week-day-btn.is-active .week-day-name { color: var(--accent-ink); }
+.week-day-num { font-size: 1rem; min-width: 0; }
+.week-day-name { font-size: clamp(.63rem, 2.8vw, .77rem); line-height: 1.3; }
+.week-active-pill { border-radius: 1.4rem; }
+.atoms-toggle-row { gap: .4rem; }
+.atoms-switch-label { color: var(--ink-primary); }
+.medicine-deck-slide .atoms-pebble-card { align-items: flex-start; text-align: start; padding: 1.25rem; }
+.medicine-deck-slide .pebble-card-title { font-size: 1.65rem; line-height: 1.3; }
+.medicine-deck-slide .pebble-corner-badge { padding: .45rem .9rem; font: 700 1rem var(--font-sans); }
+.medicine-deck-slide .pebble-card-slot { font-size: .92rem; }
+.medicine-deck-slide .pebble-card-actions { justify-content: flex-start; flex-wrap: wrap; }
+.time-group-head { border-radius: 1.3rem; }
+.assistant-chat-open, .assistant-chat-delete { min-height: var(--touch); }
+.welcome-card { border-radius: var(--radius-lg); }
+.welcome-card .icon, .home-feature-icon { rotate: -8deg; }
+.auth-card { border: none; }
+.auth-card .input { background: var(--bg-subtle); border-color: transparent; }
+.auth-card .input:focus { border-color: var(--border-focus); }
+.dropzone { border-radius: var(--radius-xl); }
+@media (max-width: 759px) {
+
+  .medicine-date .btn { min-height: var(--touch); min-width: var(--touch); }
+  .page-header .page-actions { flex-wrap: wrap; }
+  .public-header { border: none; }
+  .home-content { padding-top: .6rem; }
+  .home-intro { gap: 0; padding: 0 0 2.75rem; }
+  .home-intro-copy { display: contents; }
+  .home-eyebrow { display: none; }
+  .hero-title { margin: .5rem 0 1rem; font-size: 10vw; }
+  .home-preview { grid-row: 2; margin: 2.2rem auto 1.8rem; }
+  .home-intro .toolbar-group { grid-row: 3; flex-wrap: wrap; }
+  .home-intro .toolbar-group .btn { flex: 1 0 auto; }
+  .hero-lead { margin: 1.25rem 0 .9rem; }
+  .home-trust { gap: .5rem; }
+  .clock-sticker { width: 25%; top: -2.5rem; right: -3%; }
+  .care-sheet button { min-height: 3.4rem; }
+  .home-feature { display: grid; grid-template-columns: auto 1fr; column-gap: 1rem; }
+  .home-feature h3 { margin: 0 0 .4rem; }
+  .home-feature p { grid-column: 2; }
+  .home-feature-icon { grid-row: 1 / 3; }
+  .modal-backdrop { align-items: flex-end; }
+  .modal-dialog { border-radius: 1.8rem 1.8rem 0 0; }
+}
+@media (max-width: 360px) {
+}
+@media (max-width: 420px) {
+  .medicine-date .btn { padding-inline: .35rem; }
+}
+@media (max-width: 600px) {
+  .doc-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+  .doc-tile { max-width: none; }
+  .doc-tile-link { border-radius: 1rem; }
+  .doc-tile-sizer { padding-bottom: 0; height: 12rem; }
+  .doc-tile-menu { width: 44px; height: 44px; }
+  .doc-tile-caption { background: linear-gradient(to top, var(--bg-surface) 62%, transparent); color: var(--ink-primary); padding: 1.6rem .75rem .65rem; }
+  .doc-tile-date { display: block; }
+  .doc-tile-badges { right: 50px; }
+  .doc-badge { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+  .doc-badge-draft { width: auto; height: auto; font-size: .68rem; padding: .25rem; background: var(--status-draft-bg); color: var(--status-draft-ink); box-shadow: none; }
+  .assistant-composer { flex-direction: row; padding: .65rem; }
+  .assistant-composer input { min-width: 0; }
+  .assistant-starters { flex-wrap: nowrap; overflow-x: auto; padding: .8rem; }
+  .starter-btn { flex: 0 0 auto; max-width: 80%; white-space: normal; }
+  .assistant-sidebar-close { width: 48px; height: 48px; }
+  .source-pane-header { flex-wrap: wrap; }
+  .source-pane-header > span { max-width: 100%; }
+}
+/* Fit the supplied phone design to the real WebView. Android owns the system bars. */
+html.simple-reading { font-size: 18px; }
+html .somoy-app {
+  --font-sans: "DM Sans", "Hind Siliguri", sans-serif;
+  --font-display: var(--font-sans);
+  --bg-canvas: #fffaf0;
+  --bg-surface: #fff;
+  --bg-subtle: #fbf3e2;
+  --ink-primary: #1b1812;
+  --ink-secondary: #655f52;
+  --ink-muted: #655f52;
+  --accent: #1b1812;
+  --accent-ink: #fff;
+  --border-subtle: #ebdfc8;
+  --border-strong: #bfb29a;
+  height: 100dvh;
+}
+.somoy-app .phone {
+  overflow:clip;
+  margin: auto;
+  width: min(100%, 500px);
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  position: relative;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+}
+.somoy-app .phone [hidden] { display:none!important; }
+.somoy-app .screen :is(h2,h3,p,b,small,button) { overflow-wrap: anywhere; }
+.somoy-app .dose .when b { white-space:nowrap; }
+.somoy-app .dose .when { min-width: 50px; padding-right: 5px; }
+.somoy-app .screen .head h2, .somoy-app .screen .card h3 { color: var(--ink); font-family: inherit; }
+.somoy-app .photo-sheet { color:var(--ink); }
+.somoy-app .hello small, .somoy-app .head small, .somoy-app .head p,
+.somoy-app .dose .grow p, .somoy-app .dose .when small, .somoy-app .nextline,
+.somoy-app .ring-centre p, .somoy-app .ring-centre .big small { color:var(--ink2); }
+.somoy-app .ring-centre .who { color:var(--ink); }
+.somoy-app .ringwrap, .somoy-app .dose { touch-action: pan-y; }
+.somoy-app .ring-centre .who { display:inline-block; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
+.somoy-app .family-row { gap:8px; align-items:flex-start; }
+/* Scroll only the profiles. Keep the add action visible and leave space for the selection ring. */
+.somoy-app .family-profiles {
+  display:flex; position:relative; min-width:0; gap:8px;
+  overflow-x:auto; scrollbar-width:none; padding:12px 4px; margin:-12px -4px;
+}
+.somoy-app .family-row .fam { flex:0 0 76px; min-width:0; }
+.somoy-app .family-row .family-add { flex-basis:90px; }
+.somoy-app .family-add .av {
+  border:1.5px dashed var(--ink2); color:var(--ink); background:transparent; box-shadow:none;
+}
+.somoy-app .family-add .icon { width:24px; height:24px; }
+.somoy-app .top .hello { min-width:0; }
+.somoy-app .fam span:last-child { max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.somoy-app .quick-links { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px 14px; }
+.somoy-app .quick-links .textlink { width:auto; padding:10px 6px; font-size:.87rem; }
+.somoy-app .med-links { gap:8px; margin:0 0 16px; }
+.somoy-app .med-links button { flex:1; font-size:.83rem; padding:9px; }
+.somoy-app .med-links button:first-child { background:var(--mustard-soft); border-color:transparent; }
+.somoy-app .dose .grow { text-align:left; padding:0; }
+.somoy-app .dose .grow:disabled, .somoy-app .dose .check:disabled { opacity:1; }
+.somoy-app .dose-tools { margin:0 0 14px; }
+.somoy-app .refill { background:var(--pink-soft); margin-top:20px; }
+.somoy-app .refill p { margin-top:3px; color:#7a4a5c; }
+/* The reference's family-row .bar is an empty inline span, so it renders nothing; keep it that way. */
+.somoy-app .paper, .somoy-app .paper > span { display:block; }
+.somoy-app .paper img { width:100%; height:100%; object-fit:cover; }
+.somoy-app .timeline-body { min-width:0; flex:1; }
+.somoy-app .tl-card { width:100%; }
+.somoy-app .tl-top { flex-wrap:wrap; }
+.somoy-app .tl-chip { max-width:100%; }
+.somoy-app .grid .tl-empty { grid-column:1 / -1; }
+.somoy-app .chat .msg { flex:none; }
+.somoy-app .chat .msg-assistant { background:white; border:1px solid var(--line); border-bottom-left-radius:8px; }
+.somoy-app .chat .msg-user { background:var(--ink); color:white; border-bottom-right-radius:8px; }
+.somoy-app .chat .msg-assistant:first-child { width:100%; max-width:100%; }
+.somoy-app .ask-tools .page-actions { margin-top:10px; gap:8px; }
+.somoy-app .ask-tools .btn { min-height:40px; padding:6px 12px; font-size:.84rem; }
+.somoy-app .chat-drawer { display:block; position:static; animation:none!important; }
+.somoy-app .chat-drawer .assistant-chats-toggle { display:inline-flex; }
+.somoy-app .chat .msg p { color:inherit; font:inherit; margin:0; }
+.somoy-app .chat .msg-lines { font-size:inherit; gap:8px; }
+.somoy-app .chat .msg-citations { margin-top:9px; padding-top:9px; border-top:1px dashed var(--line); gap:6px; font-size:.79rem; color:var(--ink2); }
+.somoy-app .chat .msg-citations .field-help { font-size:inherit; color:inherit; margin:0; }
+.somoy-app .chat .citation-link { color:var(--sage-deep); font-size:inherit; font-weight:700; text-decoration:underline; text-underline-offset:2px; }
+.somoy-app .chat .msg.me .msg-citations { border-color:rgba(255,255,255,.25); }
+.somoy-app .chat .msg.me { align-self:flex-end; }
+.somoy-app .chat .msg.ai { align-self:flex-start; }
+.somoy-app #screen-assistant .chips { flex-wrap:wrap; max-height:30%; overflow-y:auto; scrollbar-width:none; }
+.somoy-app .chip { flex:none; max-width:100%; }
+.somoy-app .photo-sheet > p { font-size:.92rem; line-height:1.55; }
+.somoy-app .phone > .toast { animation:none; pointer-events:none; background:#1b1812; color:#fff; }
+.somoy-app .phone > .toast.show #toastAction { pointer-events:auto; min-height:44px; }
+.somoy-app .phone > .toast-error { background:#852c32; }
+.somoy-app .phone > .toast:not(.show) { opacity:0; }
+.somoy-app .extra .legacy { font: 1rem/1.5 var(--font-sans); color:var(--ink); }
+.somoy-app .extra .page-title { font-size:1.9rem; font-weight:900; }
+.somoy-app .extra .sheet, .somoy-app .extra .extract-row-card { border-radius:24px; background:white; border-color:var(--line); }
+.somoy-app .extra .source-pane { background:var(--mustard-soft); border-radius:24px; }
+.somoy-app .extra .page-actions, .somoy-app .extra .toolbar-group { flex-wrap:wrap; }
+.somoy-app .extra .page-header-copy { max-width:100%; }
+.somoy-app .extra .btn { white-space:normal; }
+.somoy-app .extra .review-split { grid-template-columns:1fr; }
+.somoy-app .extra .source-pane { position:static; }
+.somoy-app .extra :is(.form-grid,.dashboard-columns,.proposal-grid,.extract-grid-4,.extract-grid-med) { grid-template-columns:minmax(0,1fr); }
+.somoy-app .extra .input, .somoy-app .extra .select, .somoy-app .extra .textarea { color-scheme:light; }
+.somoy-app .nav button { padding-inline:0; }
+.somoy-app .nav .plus:disabled { opacity:.6; }
+@media(min-width:901px){
+  .somoy-app .ask-tools .assistant-chats-toggle, .somoy-app .chat-drawer .assistant-sidebar-close {display:inline-flex}
+  .somoy-app .chat-drawer .assistant-sidebar {display:none}
+  .somoy-app .chat-drawer.is-sidebar-open .assistant-sidebar {display:flex;position:absolute;inset:0 12% 0 0;z-index:90;max-height:none}
+  .somoy-app .chat-drawer.is-sidebar-open .assistant-backdrop {display:block;position:absolute;inset:0;z-index:85;background:var(--backdrop)}
+}
+.somoy-app .verify-flow .legacy .page-header-copy { display:none; }
+.somoy-app .verify-flow .legacy .page-header { margin:0; justify-content:center; order:1; }
+.somoy-app .verify-flow .legacy .page-header a { min-height:40px; }
+.somoy-app .verify-flow .legacy .source-pane { background:var(--mustard-soft); border-color:var(--line); padding:12px; }
+.somoy-app .verify-flow .legacy .source-pane-header { background:none; border:0; padding:0 0 8px; }
+.somoy-app .verify-flow .legacy .source-viewer { border-radius:16px; }
+.somoy-app .verify-flow .legacy .checkbox-row { background:var(--blue-soft); padding:14px; border-radius:18px; }
+.somoy-app .verify-flow .legacy .source-pane { border-radius:26px; padding:18px; box-shadow:var(--shadow-card); }
+.somoy-app .verify-flow .scan-caption { color:#7a5e14; font-size:.84rem; text-align:center; margin-top:12px; }
+.somoy-app .verify-flow .legacy .extract-row-card { display:block; background:var(--bg-surface); border:1px solid var(--line); padding:17px 18px; border-radius:26px; box-shadow:var(--shadow-card); }
+.somoy-app .verify-flow .legacy .has-uncertain { border-color:var(--mustard); }
+.somoy-app .review-fields summary, .somoy-app .record-meta summary { cursor:pointer; min-height:44px; padding:8px 0; font-weight:800; }
+.somoy-app .review-fields[open] > :not(summary), .somoy-app .record-meta[open] .form-stack { margin-top:12px; animation:rise .35s var(--spring) both; }
+.somoy-app .review-values { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.somoy-app .review-values > span { border-radius:20px; padding:8px 12px; border:1px solid var(--line); font-size:.86rem; font-weight:500; }
+.somoy-app .review-values > span:first-child { background:var(--ink); color:var(--cream2); }
+.somoy-app .success .tick svg { width:46px; height:46px; }
+.somoy-app .success h2 { color:var(--ink); }
+.somoy-app .tl-empty { grid-column:1/-1; color:#253b2b; }
+@media(prefers-reduced-motion:reduce) {
+  .somoy-app *, .somoy-app *::before, .somoy-app *::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; }
+}
+.somoy-app .verify-flow .legacy .sheet.stack .btn { flex:1 1 100%; }
+.somoy-app .verify-flow .legacy .sheet.stack .btn-primary { order:-1; min-height:56px; }
+.somoy-app .screen .legacy .sheet, .somoy-app .legacy .list-row { min-width:0; }
+.somoy-app .legacy .btn-primary { background:var(--ink); color:white; }
+.somoy-app .legacy .btn-secondary { background:white; color:var(--ink); border-color:var(--line); }
+.somoy-app .legacy .page-header .toolbar-group { align-items:center; }
+.somoy-app .legacy .toolbar-group .btn { flex-shrink:1; }
+.somoy-app .legacy .page-header .page-actions { gap:8px; }
+.somoy-app .phone .hello b { display:block; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; }
+.somoy-app .phone .card > div { min-width:0; }
+.somoy-app .phone .card h3 { text-align:left; }
+.somoy-app .phone .msg-user p { color:inherit; }
+.somoy-app .photo-sheet .choice { text-align:start; }
+.somoy-app .photo-sheet .choice i { flex:none; }
+.somoy-app .screen .tl-card .tl-chip { white-space:normal; }
+.somoy-app .screen .tl-card .tl-top { gap:4px; }
+.somoy-app .screen .doc { min-width:0; }
+.somoy-app .ringwrap { margin-top:14px; margin-bottom:12px; }
+.somoy-app .quick-links .textlink { color:var(--sage-deep); }
+.somoy-app .phone button:focus-visible { outline-offset:1px; }
+.somoy-app .phone .nav button:focus-visible { outline-color:white; }
+.somoy-app .phone .nav .plus:focus-visible { outline-color:var(--ink); }
+@media(max-width:370px) {
+  .somoy-app .family { gap:6px; }
+  .somoy-app .shortcuts { gap:8px; }
+  .somoy-app .dose { gap:8px; padding-inline:10px; }
+  .somoy-app .ask-tools .btn { padding-inline:10px; }
+  .somoy-app .photo-sheet .choice { padding:12px; gap:10px; }
+  .somoy-app .legacy .list-row-actions { flex-wrap:wrap; }
+}
+html[data-theme='dark'] .somoy-app {
+  --cream:#302c26; --cream2:#1d1a16; --ink:#f9f2e2; --ink2:#d6cdbd; --line:#504a40;
+  --bg-canvas:#1d1a16; --bg-surface:#29251f; --bg-subtle:#353027; --ink-primary:#fff9ec;
+  --ink-secondary:#d6cdbd; --ink-muted:#c9beab; --border-subtle:#504a40;
+  --accent:#f9f2e2; --accent-ink:#1b1812; --border-strong:#5d564a;
+}
+html[data-theme='dark'] .somoy-app .phone { background:var(--cream2); }
+html[data-theme='dark'] .somoy-app :is(.fam .av,.choice,.check,.verify,.assistant,.refill,.tl-chip,.dose .check,.seg-btn,.tag,.checkbox-row) { color:#211e18; }
+html[data-theme='dark'] .somoy-app :is(.choice small,.verify p,.assistant p,.refill p,.verify h3,.assistant h3,.refill h3) { color:#44382b; }
+html[data-theme='dark'] .somoy-app :is(.circle-btn,.dose,.chip,.doc,.tl-card,.chat .msg-assistant,.photo-sheet,.askbar input,.legacy .sheet,.legacy .extract-row-card,.legacy .btn-secondary) { background:#29251f;color:var(--ink); }
+html[data-theme='dark'] .somoy-app :is(.circle-btn.on,.send,.legacy .btn-primary,.seg-ind) { color:#211e18;background:var(--ink); }
+html[data-theme='dark'] .somoy-app .seg-btn[aria-selected=false] { color:var(--ink); }
+html[data-theme='dark'] .somoy-app .seg { background:#363128; }
+html[data-theme='dark'] .somoy-app :is(.tl-icon,.tl-month,.short i,.choice i,.spark,.assistant .go,.doc .paper) { color:#211e18; }
+html[data-theme='dark'] .somoy-app .tl-check { color:#f9d587; }
+html[data-theme='dark'] .somoy-app .dose .check { color:transparent; }
+html[data-theme='dark'] .somoy-app .dose.taken .check { color:white; }
+html[data-theme='dark'] .somoy-app .quick-links .textlink { color:#c5e4c5; }
+html[data-theme='dark'] .somoy-app .ring-track { stroke:#494239; }
+html[data-theme='dark'] .somoy-app .tl-item.wait .tl-sum { color:#efd89a; }
+html[data-theme='dark'] .somoy-app .verify-flow .legacy .source-pane { background:#312b23; }
+html[data-theme='dark'] .somoy-app .legacy :is(.input,.select,.textarea) { color-scheme:dark; }
+html:has(.somoy-app) { background:#fbf3e2; }
+html[data-theme='dark']:has(.somoy-app) { background:#171410; }
+.public-shell { --font-display: "DM Sans","Hind Siliguri",sans-serif; --font-sans:var(--font-display); font-family:var(--font-sans); }
+html[data-theme='light'] .public-shell { --bg-canvas:#fffaf0; --sky:#e1edf8; --leaf:#e0efe0; --sun:#faebc4; --rose:#fbe4ed; --ink-primary:#1b1812; }
+
+/* Same screen again (member, language, refresh): update in place without replaying the entrance. */
+.somoy-app .screen.active.stay, .somoy-app .screen.active.stay > * { animation:none; }
+/* Ring: the number waits for this member's doses; the arcs keep their last position. */
+.somoy-app .ring-centre .big { transition:opacity .2s; }
+.somoy-app .ringwrap.loading .big { opacity:0; }
+
+/* ======================================================================
+   Reference design language for screens the prototype does not draw
+   (review, family, account, uploads, schedules, records, dialogs, sign-in).
+   The prototype's stylesheet is scoped away from .legacy, so the same
+   tokens and component shapes are restated here.
+   ====================================================================== */
+html:has(.somoy-app), html:has(.public-shell) {
+  --sun:#faebc4; --sky:#e1edf8; --rose:#fbe4ed; --leaf:#e0efe0;
+  --bg-canvas:#fffdf8; --bg-surface:#fff; --bg-subtle:#fbf3e2; --bg-hover:#f6ecd8; --bg-active:#f1e6cf;
+  --ink-primary:#1b1812; --ink-secondary:#655f52; --ink-muted:#655f52;
+  --border-subtle:#ebdfc8; --border-strong:#e4d5b8; --border-focus:#1b1812;
+  --accent:#1b1812; --accent-hover:#26221a; --accent-soft:#f1e6cf; --accent-ink:#fff;
+  --brand-green:#2e6b44; --brand-green-light:#e0efe0;
+  --gold:#1b1812; --gold-hover:#26221a; --gold-ink:#fff; --gold-soft:#faebc4; --gold-border:#edd28a;
+  --pebble-sand:#faebc4; --pebble-sage:#e0efe0; --pebble-sage-deep:#2e6b44; --pebble-lilac:#fbe4ed; --pebble-lilac-deep:#7a2e47;
+  --obsidian-bg:#fbe4ed; --obsidian-card:#fff; --obsidian-border:rgba(190,110,140,.2); --obsidian-ink:#1b1812; --obsidian-muted:#7a4a5c;
+  --status-confirmed-bg:#e0efe0; --status-confirmed-ink:#2e6b44; --status-confirmed-border:rgba(120,170,130,.35);
+  --status-draft-bg:#faebc4; --status-draft-ink:#7a5606; --status-draft-border:#edd28a;
+  --status-alert-bg:#fbe4ed; --status-alert-ink:#7a2e47; --status-alert-border:rgba(190,110,140,.35);
+  --status-info-bg:#e1edf8; --status-info-ink:#2c4a68; --status-info-border:rgba(110,150,190,.3);
+  --font-en:"DM Sans","Hind Siliguri",sans-serif; --font-bn:"Hind Siliguri","DM Sans",sans-serif;
+  --font-display:var(--font-sans); --font-mono:"DM Sans","Hind Siliguri",sans-serif;
+  --radius-md:20px; --radius-lg:26px; --radius-xl:32px;
+  --shadow-sheet:0 1px 2px rgba(96,72,24,.05),0 10px 24px -14px rgba(96,72,24,.22);
+  --shadow-pebble:0 1px 2px rgba(96,72,24,.05),0 10px 24px -14px rgba(96,72,24,.22);
+  --shadow-dialog:0 -24px 56px -24px rgba(27,24,18,.45);
+  --backdrop:rgba(22,19,14,.45);
+  --ease-out:cubic-bezier(.2,0,0,1); --ease-ios:cubic-bezier(.2,0,0,1); --ease-spring:cubic-bezier(.34,1.45,.64,1);
+  --chart-line:#1b1812; --chart-point:#2e6b44; --chart-grid:#ebdfc8;
+}
+html[data-theme='dark']:has(.somoy-app), html[data-theme='dark']:has(.public-shell) {
+  --sun:#4f4120; --sky:#24364a; --rose:#4d2c3a; --leaf:#2e4433;
+  --bg-canvas:#1d1a16; --bg-surface:#29251f; --bg-subtle:#302c26; --bg-hover:#363128; --bg-active:#3d372d;
+  --ink-primary:#fff9ec; --ink-secondary:#d6cdbd; --ink-muted:#c9beab;
+  --border-subtle:#504a40; --border-strong:#5d564a; --border-focus:#f9f2e2;
+  --accent:#f9f2e2; --accent-hover:#fff; --accent-soft:#363128; --accent-ink:#1b1812;
+  --gold:#f9f2e2; --gold-hover:#fff; --gold-ink:#1b1812; --gold-soft:#4f4120; --gold-border:#6b5a2c;
+  --pebble-sand:#4f4120; --pebble-sage:#2e4433; --pebble-sage-deep:#c5e4c5; --pebble-lilac:#4d2c3a; --pebble-lilac-deep:#f4c4d6;
+  --obsidian-bg:#4d2c3a; --obsidian-card:#29251f; --obsidian-border:#6b4152; --obsidian-ink:#fff9ec; --obsidian-muted:#efc9d7;
+  --status-confirmed-bg:#2e4433; --status-confirmed-ink:#c5e4c5; --status-confirmed-border:#3f5b45;
+  --status-draft-bg:#4f4120; --status-draft-ink:#f9d587; --status-draft-border:#6b5a2c;
+  --status-alert-bg:#4d2c3a; --status-alert-ink:#f4c4d6; --status-alert-border:#6b4152;
+  --status-info-bg:#24364a; --status-info-ink:#cfe2f5; --status-info-border:#35506b;
+  --shadow-sheet:0 10px 24px -14px rgba(0,0,0,.6); --shadow-pebble:0 10px 24px -14px rgba(0,0,0,.6);
+  --shadow-dialog:0 -24px 56px -24px rgba(0,0,0,.7); --backdrop:rgba(0,0,0,.6);
+  --chart-line:#f9f2e2; --chart-grid:#504a40;
+}
+.somoy-app .extra { padding-left:22px; padding-right:22px; }
+.somoy-app .extra .legacy { gap:16px; }
+.somoy-app .extra .legacy .stack { gap:16px; }
+/* Screen heading = the reference's .head */
+.somoy-app .extra .legacy .page-header { margin:8px 2px 2px; gap:14px; align-items:flex-start; }
+.somoy-app .extra .legacy .page-title { font-size:1.92rem; font-weight:900; letter-spacing:-.032em; line-height:1.12; text-wrap:balance; }
+.somoy-app .extra .legacy .page-subtitle { color:var(--ink2); font-size:.95rem; line-height:1.58; margin-top:9px; max-width:38ch; }
+.somoy-app .extra .legacy :is(.section-title,.modal-title) { font-size:1.18rem; font-weight:900; letter-spacing:-.02em; }
+/* Cards = .card / .read-row */
+.somoy-app .legacy .sheet, .modal-dialog .sheet { background:var(--bg-surface); border:1px solid var(--line, var(--border-subtle)); border-radius:26px; box-shadow:var(--shadow-sheet); padding:17px 18px; }
+.somoy-app .legacy .sheet-obsidian { background:var(--pink-soft); color:var(--ink); border:1px solid rgba(190,110,140,.2); }
+.somoy-app .legacy .sheet-obsidian :is(h2,h3,p,span,strong) { color:inherit; }
+.somoy-app .legacy .sheet-obsidian :is(.field-help,small) { color:#7a4a5c; }
+/* Buttons: one black pill for the main action, outlined chips for the rest */
+.somoy-app .legacy .btn, .public-shell .btn, .modal-dialog .btn {
+  border-radius:999px; min-height:48px; font-weight:700; letter-spacing:-.005em;
+  transition:transform .22s cubic-bezier(.34,1.45,.64,1), background .2s, color .2s, border-color .2s;
+}
+.somoy-app .legacy .btn:active, .public-shell .btn:active, .modal-dialog .btn:active { transform:scale(.96); }
+.somoy-app .legacy .btn-primary, .public-shell .btn-primary, .modal-dialog .btn-primary {
+  background:linear-gradient(180deg,#26221a,#16130e); color:#fff; border-color:transparent;
+  box-shadow:0 2px 5px rgba(27,24,18,.16),0 16px 30px -14px rgba(27,24,18,.55);
+}
+.somoy-app .legacy .btn-secondary, .public-shell .btn-secondary, .modal-dialog .btn-secondary {
+  background:var(--bg-surface); color:var(--ink-primary); border:2px solid var(--border-strong);
+  box-shadow:0 1px 2px rgba(96,72,24,.05),0 6px 16px -10px rgba(96,72,24,.20);
+}
+.somoy-app .legacy .btn-danger, .modal-dialog .btn-danger { background:var(--status-alert-bg); color:var(--status-alert-ink); border-color:transparent; }
+.somoy-app .legacy .btn-ghost { background:transparent; border-color:transparent; box-shadow:none; color:var(--ink-secondary); }
+.somoy-app .legacy .btn:disabled, .modal-dialog .btn:disabled { opacity:.5; box-shadow:none; }
+/* Fields = the assistant's input */
+.somoy-app .legacy :is(.input,.select,.textarea), .modal-dialog :is(.input,.select,.textarea), .public-shell :is(.input,.select,.textarea) {
+  background:var(--bg-surface); border:2px solid var(--border-strong); border-radius:18px; min-height:52px;
+  font-family:inherit; font-size:1rem; color:var(--ink-primary); box-shadow:0 1px 2px rgba(96,72,24,.05),0 6px 16px -10px rgba(96,72,24,.20);
+}
+.somoy-app .legacy :is(.input,.select,.textarea):focus, .modal-dialog :is(.input,.select,.textarea):focus, .public-shell :is(.input,.select,.textarea):focus { border-color:var(--ink-primary); outline:none; }
+.somoy-app .legacy .field-label, .modal-dialog .field-label, .public-shell .field-label { font-weight:700; font-size:.88rem; color:var(--ink-primary); }
+.somoy-app .legacy .field-help, .modal-dialog .field-help { color:var(--ink-secondary); }
+/* Notices = .gate and the soft cards */
+.somoy-app .legacy .notice, .modal-dialog .notice { border-radius:24px; padding:16px; line-height:1.55; font-size:.9rem; border:1px solid var(--status-info-border); }
+.somoy-app .legacy .notice-warn { background:var(--status-draft-bg); color:var(--status-draft-ink); border-color:var(--status-draft-border); }
+.somoy-app .legacy .notice-alert { background:var(--status-alert-bg); color:var(--status-alert-ink); border-color:var(--status-alert-border); }
+.somoy-app .legacy .notice-info { background:var(--blue-soft); color:#2c4a68; }
+.somoy-app .legacy .notice-confirmed { background:var(--sage-soft); color:var(--sage-deep); border-color:rgba(120,170,130,.35); }
+/* Status tags = .tag */
+.somoy-app .legacy .state-tag { border-radius:999px; font-size:.72rem; font-weight:700; letter-spacing:.02em; padding:4px 10px; gap:5px; border:0; }
+.somoy-app .legacy .state-tag::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; flex:none; }
+/* Lists */
+.somoy-app .legacy .list-row { border-color:rgba(190,164,110,.30); padding-block:14px; }
+.somoy-app .legacy .list-row-title { font-weight:700; letter-spacing:-.01em; }
+/* Upload = the sheet's coloured choices */
+.somoy-app .legacy .dropzone { background:var(--mustard-soft); border:2px dashed rgba(190,150,50,.45); border-radius:26px; box-shadow:var(--shadow-sheet); }
+.somoy-app .legacy .dropzone.is-report, .somoy-app .legacy .report-upload .dropzone { background:var(--blue-soft); border-color:rgba(110,150,190,.45); }
+.somoy-app .legacy .dropzone > svg { color:var(--ink); }
+.somoy-app .legacy .dropzone .take-photo .icon { width:18px; height:18px; }
+/* Segmented controls = .seg */
+.somoy-app .legacy .segmented, .public-shell .segmented { background:#f1e6cf; border-radius:999px; padding:5px; box-shadow:inset 0 1px 3px rgba(96,72,24,.14); border:0; }
+.somoy-app .legacy .segmented-btn, .public-shell .segmented-btn { border-radius:999px; min-height:44px; font-weight:700; color:var(--ink2, var(--ink-secondary)); }
+.somoy-app .legacy .segmented-btn[aria-pressed='true'], .somoy-app .legacy .segmented-btn.is-active, .somoy-app .legacy .segmented-btn[aria-selected='true'] {
+  background:linear-gradient(180deg,#26221a,#16130e); color:#fff; box-shadow:0 8px 18px -8px rgba(27,24,18,.55);
+}
+.somoy-app .legacy .checkbox-row { align-items:flex-start; gap:12px; }
+.somoy-app .legacy .checkbox-row input { width:24px; height:24px; flex:none; margin:0; accent-color:var(--sage-deep); }
+/* Record grid and tables */
+.somoy-app .legacy .doc-tile-link { border-radius:26px; box-shadow:var(--shadow-sheet); }
+.somoy-app .legacy .data-table th { background:var(--bg-subtle); color:var(--ink2); font-weight:700; }
+.somoy-app .legacy .table-wrap { border-radius:20px; }
+/* Today's medicine card (manage view) = a soft card, not a blue slab */
+.somoy-app .legacy .atoms-pebble-card { border-radius:28px; box-shadow:var(--shadow-sheet); border:1px solid rgba(27,24,18,.05); }
+.somoy-app .legacy .week-active-pill { background:linear-gradient(180deg,#26221a,#16130e); }
+.somoy-app .legacy .week-day-btn.is-active { color:var(--accent-ink); }
+/* Dialogs slide up as the reference's bottom sheet */
+html:has(.somoy-app) .modal-backdrop { background:var(--backdrop); }
+html:has(.somoy-app) .modal-dialog { font-family:var(--font-sans); background:var(--bg-canvas); color:var(--ink-primary); border:0; border-radius:32px 32px 0 0; box-shadow:var(--shadow-dialog); }
+html:has(.somoy-app) .modal-dialog .modal-title { font-size:1.3rem; font-weight:900; letter-spacing:-.025em; }
+html:has(.somoy-app) .modal-header { border-color:var(--border-subtle); }
+/* Review screen: the reference's verify components inside the legacy editor */
+.somoy-app .legacy .source-pane.scan { background:var(--mustard-soft); border:1px solid rgba(190,150,50,.28); border-radius:26px; padding:18px; box-shadow:var(--shadow-sheet); }
+.somoy-app .legacy .scan .paper { display:block; background:#fffdf4; border-radius:18px; padding:18px; transform:rotate(-.7deg); box-shadow:0 14px 28px -16px rgba(120,90,20,.45),inset 0 0 0 1px rgba(27,24,18,.05); }
+.somoy-app .legacy .scan .paper .ph { height:9px; border-radius:99px; background:rgba(22,19,14,.55); width:62%; margin:0 auto 12px; }
+.somoy-app .legacy .scan .paper .pl { height:6px; border-radius:99px; background:rgba(22,19,14,.16); margin-bottom:8px; }
+.somoy-app .legacy .scan .paper .pl.short { width:55%; }
+.somoy-app .legacy .scan .paper .hand { margin-top:6px; }
+.somoy-app .legacy .scan .paper .hand svg { width:100%; height:34px; display:block; }
+.somoy-app .legacy .scan .scan-note { margin:12px 0 0; text-align:center; font-size:.84rem; color:#7a5e14; }
+.somoy-app .legacy .scan .source-pane-header { display:none; }
+.somoy-app .legacy .read-row { background:var(--bg-surface); border:1px solid var(--line); border-radius:26px; padding:17px 18px; box-shadow:var(--shadow-sheet); }
+.somoy-app .legacy .read-row.has-uncertain { border-color:#edd28a; }
+.somoy-app .legacy .read-row summary { list-style:none; cursor:pointer; display:block; position:relative; padding-right:4px; }
+.somoy-app .legacy .read-row summary::-webkit-details-marker { display:none; }
+.somoy-app .legacy .read-row .r-top { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+.somoy-app .legacy .read-row .r-top b { font-size:1.02rem; letter-spacing:-.012em; min-width:0; }
+.somoy-app .legacy .read-row .conf { margin-left:auto; font-size:.74rem; font-weight:700; letter-spacing:.02em; padding:3px 9px; border-radius:999px; flex:none; color:var(--sage-deep); background:var(--sage-soft); }
+.somoy-app .legacy .read-row .conf.low { color:#8a6408; background:var(--mustard-soft); }
+.somoy-app .legacy .read-row .review-values { color:var(--ink2); font-size:.86rem; line-height:1.52; margin-top:3px; }
+.somoy-app .legacy .read-row .review-edit { display:inline-flex; align-items:center; min-height:42px; margin-top:12px; padding:8px 15px; border:2px solid #e4d5b8; border-radius:999px; font-weight:700; font-size:.86rem; color:var(--ink2); background:var(--bg-surface); }
+.somoy-app .legacy .read-row[open] .review-edit, .somoy-app .legacy .read-row details[open] .review-edit { background:var(--ink); border-color:var(--ink); color:var(--cream2); }
+.somoy-app .legacy .read-row details[open] > :not(summary), .somoy-app .legacy .read-row.record-meta[open] > :not(summary) { margin-top:14px; animation:rise .36s cubic-bezier(.34,1.45,.64,1) both; }
+.somoy-app .legacy .read-row .extract-row-head { margin-bottom:6px; }
+.somoy-app .legacy .review-actions { background:none; border:0; box-shadow:none; padding:0; gap:14px; }
+.somoy-app .legacy .review-actions .gate { display:flex; gap:11px; align-items:flex-start; background:var(--blue-soft); color:#2c4a68; border:1px solid rgba(110,150,190,.30); border-radius:26px; padding:16px; box-shadow:var(--shadow-sheet); }
+.somoy-app .legacy .gate-icon { width:21px; height:21px; flex:none; margin-top:1px; }
+.somoy-app .legacy .review-actions .gate p { margin:0; color:inherit; }
+.somoy-app .legacy .review-actions .checkbox-row { background:var(--bg-surface); border:1px solid var(--line); border-radius:24px; padding:16px; color:var(--ink); box-shadow:var(--shadow-sheet); }
+.somoy-app .legacy .review-actions .toolbar-group { flex-direction:column; align-items:stretch; gap:10px; }
+.somoy-app .legacy .review-actions .btn-primary { order:-1; min-height:56px; font-size:1rem; }
+.somoy-app .legacy .review-actions .btn-secondary { box-shadow:none; }
+.somoy-app .verify-flow .legacy .page-header .btn { background:none; border:0; box-shadow:none; color:var(--ink2); min-height:48px; margin:0 auto; }
+@media(max-width:400px) { .somoy-app .extra { padding-left:18px; padding-right:18px; } }
+html[data-theme='dark'] .somoy-app .legacy .scan .paper { background:#fffdf4; }
+html[data-theme='dark'] .somoy-app .legacy :is(.source-pane.scan,.review-actions .gate) { color:#211e18; }
+html[data-theme='dark'] .somoy-app .legacy .source-pane.scan { background:var(--mustard-soft); }
+html[data-theme='dark'] .somoy-app .legacy .scan .scan-caption, html[data-theme='dark'] .somoy-app .legacy .scan .scan-note { color:#5c4303; }
+html[data-theme='dark'] .somoy-app .legacy .read-row .conf { color:#211e18; }
+html[data-theme='dark'] .somoy-app .legacy :is(.btn-primary,.segmented-btn[aria-pressed='true'],.week-active-pill) { background:var(--ink); color:#1b1812; }
+
+/* Record tiles = the reference's paper cards: light caption, soft paper, white controls */
+.somoy-app .legacy .doc-tile-link { border:1px solid var(--line); background:var(--bg-surface); }
+.somoy-app .legacy .doc-tile-placeholder { background:var(--blue-soft); color:#2c4a68; }
+.somoy-app .legacy .doc-tile:has(.doc-badge-draft) .doc-tile-placeholder { background:var(--mustard-soft); color:#7a5606; }
+.somoy-app .legacy .doc-tile-title { font-weight:700; font-size:.9rem; }
+.somoy-app .legacy .doc-badge { background:var(--bg-surface); color:var(--ink); font-weight:700; padding:4px 9px; box-shadow:0 1px 2px rgba(96,72,24,.12); }
+.somoy-app .legacy .doc-badge-draft { background:var(--mustard-soft); color:#7a5606; }
+.somoy-app .legacy .doc-tile-menu { background:var(--bg-surface); color:var(--ink); box-shadow:0 1px 2px rgba(96,72,24,.05),0 6px 16px -10px rgba(96,72,24,.30); }
+.somoy-app .legacy .doc-gallery-month { font-size:.74rem; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--ink2); }
+.somoy-app.lang-bn .legacy .doc-gallery-month { letter-spacing:0; text-transform:none; }
+
+/* Dark theme: the prototype is light-only, so dark keeps its shapes and inverts the ink. */
+html[data-theme='dark'] .somoy-app :is(.pill,.send,.msg.me) { background:linear-gradient(180deg,#fffaf0,#efe6d4); color:#1b1812; }
+html[data-theme='dark'] .somoy-app .pill.done { background:linear-gradient(180deg,#35794e,#2e6b44); color:#fff; }
+html[data-theme='dark'] .somoy-app .dose:not(.taken) .check { background:#29251f; border-color:#6a6254; }
+html[data-theme='dark'] .somoy-app .steps .s.done { color:#9fd3ad; }
+html[data-theme='dark'] .somoy-app .steps .s i { background:#29251f; color:var(--ink); }
+html[data-theme='dark'] .somoy-app .steps .s.done i { background:var(--sage-deep); color:#fff; }
+html[data-theme='dark'] .somoy-app .legacy .notice-info { background:var(--status-info-bg); color:var(--status-info-ink); border-color:var(--status-info-border); }
+html[data-theme='dark'] .somoy-app .legacy .notice-info * { color:inherit; }
+html[data-theme='dark'] .somoy-app .legacy .review-actions .checkbox-row { color:var(--ink); background:#29251f; }
+html[data-theme='dark'] .somoy-app .legacy .review-actions .checkbox-row span { color:inherit; }
+html[data-theme='dark'] .somoy-app .legacy .segmented { background:#363128; box-shadow:inset 0 1px 3px rgba(0,0,0,.4); }
+html[data-theme='dark'] .somoy-app .legacy .segmented-btn { color:var(--ink-secondary); }
+html[data-theme='dark'] .somoy-app .legacy :is(.segmented-btn[aria-pressed='true'],.segmented-btn.is-active,.segmented-btn[aria-selected='true'],.segmented-btn[aria-checked='true']) { background:var(--ink); color:#1b1812; }
+html[data-theme='dark'] .somoy-app .legacy .dropzone { background:#3a3220; border-color:#6b5a2c; color:var(--ink); }
+html[data-theme='dark'] .somoy-app .legacy .dropzone :is(h2,p) { color:inherit; }
+
+/* Several medicines at one time: heading with "Mark all taken"; an alarm's doses pulse on arrival. */
+.somoy-app .dose-group { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+  margin:18px 2px 10px; padding:6px 4px 6px 8px; border-radius:20px; }
+.somoy-app #doseList > .dose-group:first-child { margin-top:2px; }
+.somoy-app .dose-group b { font-size:1rem; font-weight:900; letter-spacing:-.01em; font-variant-numeric:tabular-nums; }
+.somoy-app .dose-group small { color:var(--ink2); font-size:.86rem; font-weight:600; }
+.somoy-app .dose-group .take-all { min-height:44px; padding:8px 16px; font-size:.86rem; font-weight:800;
+  background:linear-gradient(180deg,#26221a,#16130e); color:#fff; border-color:transparent;
+  box-shadow:0 10px 18px -10px rgba(27,24,18,.55); }
+.somoy-app .dose-group .take-all:disabled { background:var(--sage-soft); color:var(--sage-deep); box-shadow:none; opacity:1; }
+.somoy-app .rang { animation:rang 1.1s cubic-bezier(.2,0,0,1) 3; background:var(--pink-soft); }
+.somoy-app .dose-wrap.rang { outline:3px solid var(--pink); outline-offset:2px; }
+@keyframes rang { 0%{ box-shadow:0 0 0 0 rgba(238,163,190,.75); } 100%{ box-shadow:0 0 0 14px rgba(238,163,190,0); } }
+html[data-theme='dark'] .somoy-app .dose-group .take-all:not(:disabled) { background:var(--ink); color:#1b1812; }
+html[data-theme='dark'] .somoy-app .dose-group.rang { background:#4d2c3a; }
+.somoy-app .top .circle-btn.avatar { background:var(--sage-deep,#183E32); color:#FFFDF8; border-color:transparent; font-weight:700; font-size:1.05rem; }
+html[data-theme='dark'] .somoy-app .top .circle-btn.avatar { background:#c5e4c5; color:#1D1A16; }
+html[data-theme='dark'] .somoy-app .family-add .av { color:var(--ink); }
+.somoy-app .family-row .family-add span:last-child { white-space:normal; overflow:visible; }
