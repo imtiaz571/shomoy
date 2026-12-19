@@ -7,6 +7,7 @@
 
 import { el, formatDateLocalized, getDhakaToday, shiftIsoDate } from '../lib/utils.js';
 import { getTimeOfDayLabel, t } from '../i18n/index.js';
+import { routeHref } from '../router.js';
 import {
   closeModal,
   createCompactViewToggle,
@@ -25,6 +26,99 @@ import { createMedicineDeck } from './medicine-deck.js';
 const slots = ['morning', 'midday', 'evening', 'night'];
 const flattenDoses = data => slots.flatMap(slot => (data.groups[slot] || []).map(item => ({ ...item, slot })));
 
+export function openManualScheduleModal({ lang, activeMember }, onSaved) {
+  if (activeMember?.role !== 'owner') return;
+  const nameIn = el('input', { id: 'man-name', className: 'input', type: 'text', required: true });
+  const strIn = el('input', { id: 'man-str', className: 'input mono', type: 'text', placeholder: 'e.g. 500 mg' });
+  const doseIn = el('input', { id: 'man-dose', className: 'input', type: 'text', required: true });
+  const timeIn = el('input', { id: 'man-time', className: 'input mono', type: 'time', required: true });
+  const mealIn = el('input', { id: 'man-meal', className: 'input', type: 'text', placeholder: lang === 'bn' ? 'খাবারের পর' : 'After meal' });
+  const startIn = el('input', { id: 'man-start', className: 'input', type: 'date', value: getDhakaToday() });
+  const durIn = el('input', { id: 'man-dur', className: 'input mono', type: 'number', min: '1', placeholder: lang === 'bn' ? 'চলমান হলে খালি' : 'Blank if ongoing' });
+  const stockIn = el('input', { id: 'man-stock', className: 'input mono', type: 'number', min: '0' });
+  const threshIn = el('input', { id: 'man-thresh', className: 'input mono', type: 'number', min: '0', value: '7' });
+  const errEl = el('span', { className: 'field-error', role: 'alert' });
+  let busy = false;
+
+  const saveBtn = el(
+    'button',
+    {
+      type: 'button',
+      className: 'btn btn-primary',
+      onClick: async () => {
+        if (busy) return;
+        errEl.textContent = '';
+        if (!nameIn.value.trim() || !doseIn.value.trim() || !timeIn.value) {
+          errEl.textContent = t(lang, 'valRequired');
+          return;
+        }
+        busy = true;
+        saveBtn.disabled = true;
+        try {
+          await SOMOY_API.createManualSchedule(activeMember.id, {
+            medicineName: nameIn.value,
+            strength: strIn.value,
+            dose: doseIn.value,
+            time: timeIn.value,
+            mealInstructions: mealIn.value,
+            startDate: startIn.value,
+            durationDays: durIn.value,
+            stockQuantity: stockIn.value,
+            refillThreshold: threshIn.value,
+          });
+          closeModal();
+          showToast(t(lang, 'rxProposalActivatedToast', { count: 1 }));
+          onSaved();
+        } catch (err) {
+          errEl.textContent = err.message;
+        } finally {
+          busy = false;
+          saveBtn.disabled = false;
+        }
+      },
+    },
+    t(lang, 'actionConfirm')
+  );
+
+  openModal({
+    title: t(lang, 'medsAddManual'),
+    content: el(
+      'div',
+      { className: 'form-stack' },
+      el(
+        'div',
+        { className: 'form-grid' },
+        el('div', { className: 'field' }, el('label', { className: 'field-label', for: 'man-name' }, t(lang, 'rxFieldName')), nameIn),
+        el('div', { className: 'field' }, el('label', { className: 'field-label', for: 'man-str' }, t(lang, 'rxFieldStrength')), strIn)
+      ),
+      el(
+        'div',
+        { className: 'form-grid' },
+        el('div', { className: 'field' }, el('label', { className: 'field-label', for: 'man-dose' }, t(lang, 'rxFieldDose')), doseIn),
+        el('div', { className: 'field' }, el('label', { className: 'field-label', for: 'man-time' }, t(lang, 'rxProposalTimeLabel')), timeIn)
+      ),
+      el('div', { className: 'field' }, el('label', { className: 'field-label', for: 'man-meal' }, t(lang, 'rxFieldMeal')), mealIn),
+      el(
+        'div',
+        { className: 'form-grid' },
+        el('div', { className: 'field' }, el('label', { className: 'field-label', for: 'man-start' }, t(lang, 'rxProposalStartDate')), startIn),
+        el('div', { className: 'field' }, el('label', { className: 'field-label', for: 'man-dur' }, t(lang, 'rxProposalDurationDays')), durIn)
+      ),
+      el(
+        'div',
+        { className: 'form-grid' },
+        el('div', { className: 'field' }, el('label', { className: 'field-label', for: 'man-stock' }, t(lang, 'medsStockQtyLabel')), stockIn),
+        el('div', { className: 'field' }, el('label', { className: 'field-label', for: 'man-thresh' }, t(lang, 'medsStockThresholdLabel')), threshIn)
+      ),
+      errEl
+    ),
+    footer: [
+      el('button', { type: 'button', className: 'btn btn-secondary', onClick: closeModal }, t(lang, 'actionCancel')),
+      saveBtn,
+    ],
+  });
+}
+
 export function renderMedicinesScreen(ctx) {
   const { lang, activeMember } = ctx;
   const isReadOnly = activeMember?.role !== 'owner';
@@ -34,98 +128,6 @@ export function renderMedicinesScreen(ctx) {
   let reminderTimer;
 
   const root = el('div', { className: 'stack' }, renderLoadingState(lang));
-
-  function openManualScheduleModal() {
-    const nameIn = el('input', { id: 'man-name', className: 'input', type: 'text', required: true });
-    const strIn = el('input', { id: 'man-str', className: 'input mono', type: 'text', placeholder: 'e.g. 500 mg' });
-    const doseIn = el('input', { id: 'man-dose', className: 'input', type: 'text', value: '1 tablet' });
-    const timeIn = el('input', { id: 'man-time', className: 'input mono', type: 'time', value: '08:00', required: true });
-    const mealIn = el('input', { id: 'man-meal', className: 'input', type: 'text', placeholder: lang === 'bn' ? 'খাবারের পর' : 'After meal' });
-    const startIn = el('input', { id: 'man-start', className: 'input', type: 'date', value: getDhakaToday() });
-    const durIn = el('input', { id: 'man-dur', className: 'input mono', type: 'number', min: '1', placeholder: lang === 'bn' ? 'চলমান হলে খালি' : 'Blank if ongoing' });
-    const stockIn = el('input', { id: 'man-stock', className: 'input mono', type: 'number', min: '0', value: '30' });
-    const threshIn = el('input', { id: 'man-thresh', className: 'input mono', type: 'number', min: '0', value: '7' });
-    const errEl = el('span', { className: 'field-error', role: 'alert' });
-    let busy = false;
-
-    const saveBtn = el(
-      'button',
-      {
-        type: 'button',
-        className: 'btn btn-primary',
-        onClick: async () => {
-          if (busy) return;
-          errEl.textContent = '';
-          if (!nameIn.value.trim() || !timeIn.value) {
-            errEl.textContent = t(lang, 'valRequired');
-            return;
-          }
-          busy = true;
-          saveBtn.disabled = true;
-          try {
-            await SOMOY_API.createManualSchedule(activeMember.id, {
-              medicineName: nameIn.value,
-              strength: strIn.value,
-              dose: doseIn.value,
-              time: timeIn.value,
-              mealInstructions: mealIn.value,
-              startDate: startIn.value,
-              durationDays: durIn.value,
-              stockQuantity: stockIn.value,
-              refillThreshold: threshIn.value,
-            });
-            closeModal();
-            showToast(t(lang, 'rxProposalActivatedToast', { count: 1 }));
-            load();
-          } catch (err) {
-            errEl.textContent = err.message;
-          } finally {
-            busy = false;
-            saveBtn.disabled = false;
-          }
-        },
-      },
-      t(lang, 'actionConfirm')
-    );
-
-    openModal({
-      title: t(lang, 'medsManualDialogTitle'),
-      content: el(
-        'div',
-        { className: 'form-stack' },
-        el(
-          'div',
-          { className: 'form-grid' },
-          el('div', { className: 'field' }, el('label', { className: 'field-label', for: 'man-name' }, t(lang, 'rxFieldName')), nameIn),
-          el('div', { className: 'field' }, el('label', { className: 'field-label', for: 'man-str' }, t(lang, 'rxFieldStrength')), strIn)
-        ),
-        el(
-          'div',
-          { className: 'form-grid' },
-          el('div', { className: 'field' }, el('label', { className: 'field-label', for: 'man-dose' }, t(lang, 'rxFieldDose')), doseIn),
-          el('div', { className: 'field' }, el('label', { className: 'field-label', for: 'man-time' }, t(lang, 'rxProposalTimeLabel')), timeIn)
-        ),
-        el('div', { className: 'field' }, el('label', { className: 'field-label', for: 'man-meal' }, t(lang, 'rxFieldMeal')), mealIn),
-        el(
-          'div',
-          { className: 'form-grid' },
-          el('div', { className: 'field' }, el('label', { className: 'field-label', for: 'man-start' }, t(lang, 'rxProposalStartDate')), startIn),
-          el('div', { className: 'field' }, el('label', { className: 'field-label', for: 'man-dur' }, t(lang, 'rxProposalDurationDays')), durIn)
-        ),
-        el(
-          'div',
-          { className: 'form-grid' },
-          el('div', { className: 'field' }, el('label', { className: 'field-label', for: 'man-stock' }, t(lang, 'medsStockQtyLabel')), stockIn),
-          el('div', { className: 'field' }, el('label', { className: 'field-label', for: 'man-thresh' }, t(lang, 'medsStockThresholdLabel')), threshIn)
-        ),
-        errEl
-      ),
-      footer: [
-        el('button', { type: 'button', className: 'btn btn-secondary', onClick: closeModal }, t(lang, 'actionCancel')),
-        saveBtn,
-      ],
-    });
-  }
 
   function openStockModal(sch) {
     const qtyIn = el('input', {
@@ -210,16 +212,17 @@ export function renderMedicinesScreen(ctx) {
           el('h1', { className: 'page-title' }, t(lang, 'medsTitle')),
           el('p', { className: 'page-subtitle' }, t(lang, 'medsSubtitle', { member: data.member.name }))
         ),
-        el(
+        !isReadOnly && el(
           'div',
-          { className: 'page-actions' },
+          { className: 'page-actions care-actions' },
+          el('a', { className: 'btn btn-primary', href: routeHref('/prescriptions/upload') },
+            icon('upload', 'icon-sm'), t(lang, 'actionAddPrescription')),
           el(
             'button',
             {
               type: 'button',
-              className: 'btn btn-primary',
-              disabled: isReadOnly,
-              onClick: openManualScheduleModal,
+              className: 'btn btn-secondary',
+              onClick: () => openManualScheduleModal(ctx, load),
             },
             icon('plus', 'icon-sm'),
             t(lang, 'medsAddManual')
@@ -228,7 +231,24 @@ export function renderMedicinesScreen(ctx) {
       )
     );
 
-    // Atoms frameless 7-day horizontal date strip + Compact View toggle
+    function selectDay(iso) {
+      selectedDate = iso;
+      load();
+    }
+
+    const dayArrow = (delta, key, symbol) => el('button', {
+      type: 'button', className: 'btn btn-secondary btn-sm',
+      title: t(lang, key), 'aria-label': t(lang, key),
+      onClick: () => selectDay(shiftIsoDate(date, delta)),
+    }, icon(symbol, 'icon-sm'));
+
+    const dateControls = el('div', { className: 'medicine-date' },
+      dayArrow(-1, 'medsPrevDay', 'chevronLeft'),
+      el('time', { datetime: date }, formatDateLocalized(date, lang)),
+      dayArrow(1, 'medsNextDay', 'chevronRight'),
+      !isToday && el('button', {
+        type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => selectDay(getDhakaToday()),
+      }, t(lang, 'medsToday')));
     root.appendChild(
       el(
         'div',
@@ -237,74 +257,17 @@ export function renderMedicinesScreen(ctx) {
           selectedDate,
           todayDate: getDhakaToday(),
           lang,
-          onSelectDate: (nextIso) => {
-            selectedDate = nextIso;
-            load();
-          },
+          onSelectDate: selectDay,
         }),
         createCompactViewToggle({
           compact: compactView,
           lang,
-          leftMeta: `${formatDateLocalized(selectedDate, lang)} (${selectedDate})`,
+          leftMeta: dateControls,
           onToggle: (next) => {
             compactView = next;
             load();
           },
         })
-      )
-    );
-
-    const dateToolbar = el(
-      'div',
-      { className: 'sheet sheet-tight toolbar' },
-      el(
-        'div',
-        { className: 'toolbar-group' },
-        el(
-          'button',
-          {
-            type: 'button',
-            className: 'btn btn-secondary btn-sm',
-            onClick: () => {
-              selectedDate = shiftIsoDate(selectedDate, -1);
-              load();
-            },
-          },
-          icon('chevronLeft', 'icon-sm'),
-          t(lang, 'medsPrevDay')
-        ),
-        el(
-          'button',
-          {
-            type: 'button',
-            className: 'btn btn-secondary btn-sm',
-            onClick: () => {
-              selectedDate = getDhakaToday();
-              load();
-            },
-          },
-          t(lang, 'medsToday')
-        ),
-        el(
-          'button',
-          {
-            type: 'button',
-            className: 'btn btn-secondary btn-sm',
-            onClick: () => {
-              selectedDate = shiftIsoDate(selectedDate, 1);
-              load();
-            },
-          },
-          t(lang, 'medsNextDay'),
-          icon('chevronRight', 'icon-sm')
-        )
-      ),
-      el(
-        'div',
-        { className: 'meta-line' },
-        el('strong', { style: 'color: var(--ink-primary);' }, formatDateLocalized(selectedDate, lang)),
-        el('span', { className: 'meta-sep' }, '·'),
-        el('span', { className: 'mono' }, selectedDate)
       )
     );
 
@@ -403,8 +366,8 @@ export function renderMedicinesScreen(ctx) {
         const statusTag =
           status === 'taken'
             ? el('span', { className: 'state-tag state-confirmed' }, t(lang, 'doseTaken'))
-            : status === 'skipped'
-              ? el('span', { className: 'state-tag state-alert' }, t(lang, 'doseSkipped'))
+            : status === 'skipped' || status === 'missed'
+              ? el('span', { className: 'state-tag state-alert' }, t(lang, status === 'missed' ? 'doseMissed' : 'doseSkipped'))
               : Date.parse(item.snoozedUntil) > Date.now()
                 ? el('span', { className: 'state-tag state-warn' }, t(lang, 'doseSnoozed', { time: formatSnoozeTime(item.snoozedUntil, lang) }))
                 : el('span', { className: 'state-tag state-neutral' }, t(lang, 'dosePending'));
@@ -450,9 +413,9 @@ export function renderMedicinesScreen(ctx) {
             if (isToday) actions.appendChild(el('button', {
               type: 'button',
               className: 'btn btn-secondary btn-sm',
-              'aria-label': `${t(lang, 'btnNotTaken')} ${sch.medicineName} ${sch.time}. ${t(lang, 'btnSnoozeDose')}`,
+              'aria-label': `${t(lang, 'btnSnoozeDose')} · ${sch.medicineName} ${sch.time}`,
               onClick: () => save('snooze'),
-            }, t(lang, 'btnNotTaken')));
+            }, t(lang, 'btnSnoozeDose')));
           }
         }
 
@@ -495,16 +458,11 @@ export function renderMedicinesScreen(ctx) {
         el(
           'div',
           { className: 'empty-state' },
-          el('h2', {}, t(lang, 'dashNoDosesToday')),
-          el(
-            'button',
-            { type: 'button', className: 'btn btn-primary', disabled: isReadOnly, onClick: openManualScheduleModal },
-            t(lang, 'medsAddManual')
-          )
+          el('h2', {}, t(lang, 'medsNoDoses'))
         )
       );
     }
-    root.append(groupsWrap, dateToolbar);
+    root.appendChild(groupsWrap);
 
     renderScheduleDetails(data, details);
     root.appendChild(details);
@@ -526,7 +484,7 @@ export function renderMedicinesScreen(ctx) {
     );
     if (data.schedules.length === 0) {
       allSchedulesSheet.appendChild(
-        el('div', { style: 'padding: 1rem 1.25rem;' }, el('p', {}, t(lang, 'dashNoDosesToday')))
+        el('div', { style: 'padding: 1rem 1.25rem;' }, el('p', {}, t(lang, 'medsNoSchedules')))
       );
     } else {
       for (const sch of data.schedules) {
@@ -549,7 +507,7 @@ export function renderMedicinesScreen(ctx) {
               el(
                 'div',
                 { className: 'meta-line' },
-                el('span', {}, t(lang, 'medsStockLabel', { qty: sch.stockQuantity ?? '—', threshold: sch.refillThreshold }))
+                el('span', {}, t(lang, 'medsStockLabel', { qty: sch.stockQuantity ?? '—', threshold: sch.refillThreshold ?? '—' }))
               )
             ),
             el(
@@ -600,6 +558,7 @@ export function renderMedicinesScreen(ctx) {
           el('td', { className: 'mono' }, `${formatDateLocalized(day.date, lang)} (${day.date})`),
           el('td', { className: 'col-num' }, String(day.taken)),
           el('td', { className: 'col-num' }, String(day.skipped)),
+          el('td', { className: 'col-num' }, String(day.missed ?? 0)),
           el('td', { className: 'col-num' }, String(day.totalActive))
         )
       );
@@ -624,6 +583,7 @@ export function renderMedicinesScreen(ctx) {
               el('th', {}, t(lang, 'timelineTableDate')),
               el('th', { className: 'col-num' }, t(lang, 'doseTaken')),
               el('th', { className: 'col-num' }, t(lang, 'doseSkipped')),
+              el('th', { className: 'col-num' }, t(lang, 'doseMissed')),
               el('th', { className: 'col-num' }, t(lang, 'dashKpiDoses'))
             )
           ),
@@ -642,11 +602,18 @@ export function renderMedicinesScreen(ctx) {
       checked: Boolean(settings.remindersEnabled),
       disabled: isReadOnly,
       onChange: async (e) => {
-        await SOMOY_API.updateReminderSettings(activeMember.id, {
-          remindersEnabled: /** @type {HTMLInputElement} */ (e.target).checked,
-        });
-        showToast(t(lang, 'liveReminderSaved'));
-        load();
+        const toggle = e.currentTarget;
+        toggle.disabled = true;
+        try {
+          await SOMOY_API.updateReminderSettings(activeMember.id, { remindersEnabled: toggle.checked });
+          showToast(t(lang, 'liveReminderSaved'));
+        } catch (error) {
+          toggle.checked = !toggle.checked;
+          showToast(error.message, 'error');
+        } finally {
+          toggle.disabled = false;
+          load();
+        }
       },
     });
 
@@ -687,6 +654,20 @@ export function renderMedicinesScreen(ctx) {
       el('button', { type: 'submit', className: 'btn btn-secondary btn-sm' }, t(lang, 'mealTimesSave'))
     );
 
+    if (window.somoyAndroid) {
+      return el('section', { className: 'sheet stack' },
+        el('h2', { className: 'section-title' }, lang === 'bn' ? 'এই ফোনে রিমাইন্ডার' : 'Reminders on this phone'),
+        el('label', { className: 'checkbox-row' }, reminderToggle, el('span', {}, t(lang, 'reminderToggle'))),
+        settings.remindersEnabled && !window.somoyAndroid.exact() &&
+          el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: window.somoyAndroid.settings },
+            lang === 'bn' ? 'সঠিক সময়ে রিমাইন্ডারের অনুমতি দিন' : 'Allow exact reminder times'),
+        // Android 14+ asks before an app may show a full-screen alarm over the lock screen.
+        settings.remindersEnabled && window.somoyAndroid.fullScreen && !window.somoyAndroid.fullScreen() &&
+          el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: window.somoyAndroid.fullScreenSettings },
+            lang === 'bn' ? 'লক স্ক্রিনে পূর্ণ পর্দার অ্যালার্মের অনুমতি দিন' : 'Allow full-screen alarms on the lock screen'),
+        mealForm);
+    }
+
     const syncSheet = el(
       'section',
       { className: 'sheet stack' },
@@ -701,6 +682,13 @@ export function renderMedicinesScreen(ctx) {
         )
       ),
       el('label', { className: 'checkbox-row' }, reminderToggle, el('span', {}, t(lang, 'reminderToggle'))),
+      el('p', { className: 'field-help' }, lang === 'bn'
+        ? 'এই ব্রাউজারে সাইন ইন থাকা পর্যন্ত রিমাইন্ডার পাবেন। বন্ধ করলে এই সদস্যের সব ব্রাউজারে রিমাইন্ডার বন্ধ হবে।'
+        : 'Reminders on this browser require an active session. Turning them off stops web reminders for this profile on all devices.'),
+      ctx.session.account?.expiresAt && settings.remindersEnabled && el('p', { className: 'field-help' },
+        (lang === 'bn' ? 'সেশন শেষ হবে ' : 'Session ends ') +
+        new Date(ctx.session.account.expiresAt).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-GB') +
+        (lang === 'bn' ? '। এরপর আবার সাইন ইন করে রিমাইন্ডার চালু করুন।' : '. Sign in and enable reminders again after that.')),
       mealForm,
       settings.calendarConnected && settings.calendarLastSyncedAt
         ? el('p', { className: 'meta-line mono' }, t(lang, 'calendarLastSynced', { time: settings.calendarLastSyncedAt }))
