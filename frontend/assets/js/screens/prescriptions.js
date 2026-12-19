@@ -8,13 +8,14 @@
 
 import { createId, describeDosePattern, el, formatDateLocalized, validateUploadFile } from '../lib/utils.js';
 import { getTimeOfDayLabel, t } from '../i18n/index.js';
-import { navigate, routeHref } from '../router.js';
+import { leaveUpload, navigate, replaceRoute, routeHref } from '../router.js';
 import {
   createStatusTag,
   icon,
   renderLoadingState,
   renderNotFoundView,
   showToast,
+  createTakePhotoButton,
 } from '../components/ui.js';
 import { SOMOY_API } from '../api/index.js';
 import { deleteDocumentButton, renameDocumentButton, renderDocumentHero } from './documents.js';
@@ -136,6 +137,7 @@ export function renderPrescriptionUploadScreen(ctx) {
         // ignore
       }
     }
+    cloud.checked = false;
     selectedFile = {
       file,
       url: URL.createObjectURL(file),
@@ -148,6 +150,7 @@ export function renderPrescriptionUploadScreen(ctx) {
     renderStage();
   }
 
+  const cloud = el('input', { type: 'checkbox', disabled: isReadOnly });
   async function createDraft(readText) {
     if (isReadOnly || stage === 'processing') return;
     if (!selectedFile) {
@@ -159,7 +162,7 @@ export function renderPrescriptionUploadScreen(ctx) {
     renderStage();
     try {
       const draft = await SOMOY_API.createPrescriptionDraft(activeMember.id, {
-        file: selectedFile.file, readText, crop,
+        file: selectedFile.file, readText, allowCloud: cloud.checked, crop,
       });
       SOMOY_API.setEphemeralPreview(draft.id, selectedFile);
       if (readText && !draft.medicines.some((m) => m.name?.trim())) showToast(t(lang, 'rxNoMedicinesRead'));
@@ -214,6 +217,7 @@ export function renderPrescriptionUploadScreen(ctx) {
         el(
           'div',
           { className: 'dropzone-actions' },
+          createTakePhotoButton(lang, { disabled: isReadOnly, onFile: handlePickedFile }),
           el('button', { type: 'button', className: 'btn btn-secondary', disabled: isReadOnly, onClick: () => fileInput.click() }, t(lang, 'uploadChooseFile')),
           el('button', { type: 'button', className: 'btn btn-ghost', disabled: isReadOnly, onClick: () => createDraft(false) }, t(lang, 'uploadManualEntry'))
         )
@@ -240,6 +244,7 @@ export function renderPrescriptionUploadScreen(ctx) {
               el(
                 'div',
                 { className: 'toolbar-group' },
+                createTakePhotoButton(lang, { small: true, onFile: handlePickedFile }),
                 el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => fileInput.click() }, t(lang, 'uploadReplaceFile')),
                 el(
                   'button',
@@ -263,6 +268,8 @@ export function renderPrescriptionUploadScreen(ctx) {
             { className: 'sheet stack' },
             el('h2', { className: 'section-title' }, t(lang, 'rxUploadTitle')),
             el('p', { style: 'font-size: 0.9rem;' }, t(lang, 'rxUploadSub')),
+            el('p', { className: 'field-help' }, t(lang, 'readingPrivacy')),
+            el('label', { className: 'checkbox-row' }, cloud, el('span', {}, t(lang, 'allowCloudReading'))),
             el(
               'div',
               { className: 'stack-sm' },
@@ -290,7 +297,7 @@ export function renderPrescriptionUploadScreen(ctx) {
         el('h1', { className: 'page-title' }, t(lang, 'rxUploadTitle')),
         el('p', { className: 'page-subtitle' }, t(lang, 'rxUploadSub'))
       ),
-      el('a', { className: 'btn btn-secondary btn-sm', href: routeHref('/documents') }, t(lang, 'actionBack'))
+      el('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: leaveUpload }, t(lang, 'actionBack'))
     ),
     stageWrap
   );
@@ -321,7 +328,7 @@ export function renderPrescriptionReviewScreen(ctx, docId) {
         return;
       }
       if (doc.status === 'confirmed') {
-        navigate(`/prescriptions/${doc.id}`);
+        replaceRoute(`/prescriptions/${doc.id}`);
         return;
       }
       render();
@@ -350,7 +357,8 @@ export function renderPrescriptionReviewScreen(ctx, docId) {
         onRetryRegion: async (k) => {
           selectedRegion = k;
           try {
-            doc = await SOMOY_API.retryPrescriptionRegion(activeMember.id, doc.id, k);
+            const allowCloud = window.confirm(t(lang, 'confirmCloudRetry'));
+            doc = await SOMOY_API.retryPrescriptionRegion(activeMember.id, doc.id, k, allowCloud);
             render();
           } catch (error) {
             showToast(error.message, 'error');
@@ -376,9 +384,13 @@ export function renderPrescriptionReviewScreen(ctx, docId) {
             type: 'button',
             className: 'btn btn-ghost btn-sm mobile-source-toggle',
             style: 'width: auto;',
-            onClick: () => {
+            hidden: !preview,
+            'aria-expanded': String(!mobileSourceCollapsed),
+            onClick: (event) => {
               mobileSourceCollapsed = !mobileSourceCollapsed;
-              render();
+              sourcePane.classList.toggle('is-mobile-collapsed', mobileSourceCollapsed);
+              event.currentTarget.setAttribute('aria-expanded', String(!mobileSourceCollapsed));
+              event.currentTarget.textContent = t(lang, mobileSourceCollapsed ? 'toggleSourceShow' : 'toggleSourceHide');
             },
           },
           t(lang, mobileSourceCollapsed ? 'toggleSourceShow' : 'toggleSourceHide')
@@ -562,6 +574,7 @@ export function renderPrescriptionReviewScreen(ctx, docId) {
             )
           )
         );
+        window.somoyAndroid?.ui?.reviewRow(ctx,medsWrap.lastElementChild);
       });
     }
     renderMeds();
@@ -570,7 +583,6 @@ export function renderPrescriptionReviewScreen(ctx, docId) {
       id: 'rx-confirm-check',
       type: 'checkbox',
       checked: confirmChecked,
-      disabled: !preview,
       disabled: isReadOnly,
       onChange: (e) => {
         confirmChecked = /** @type {HTMLInputElement} */ (e.target).checked;
@@ -586,7 +598,8 @@ export function renderPrescriptionReviewScreen(ctx, docId) {
         onClick: async () => {
           if (busy) return;
           busy = true;
-          saveDraftBtn.disabled = true;
+          saveDraftBtn.disabled = confirmBtn.disabled = true;
+          errBox.hidden = true;
           try {
             await SOMOY_API.savePrescriptionDraft(activeMember.id, doc.id, doc);
             showToast(t(lang, 'liveDraftSaved'));
@@ -595,7 +608,7 @@ export function renderPrescriptionReviewScreen(ctx, docId) {
             errBox.hidden = false;
           } finally {
             busy = false;
-            saveDraftBtn.disabled = isReadOnly;
+            saveDraftBtn.disabled = confirmBtn.disabled = isReadOnly;
           }
         },
       },
@@ -616,24 +629,31 @@ export function renderPrescriptionReviewScreen(ctx, docId) {
             errBox.hidden = false;
             return;
           }
+          if (!doc.medicines.some(m => m.name.trim()) || doc.medicines.some(m =>
+            !m.name.trim() && [m.strength, m.prescribedDose, m.frequency, m.mealInstructions, m.duration, m.notes, m.timeOfDay, m.suggestedTime]
+              .some(value => value?.trim()))) {
+            errBox.textContent = lang === 'bn' ? 'প্রতিটি ওষুধের নাম লিখুন বা অসম্পূর্ণ সারি সরান।' : 'Enter a name for each medicine or remove the incomplete row.';
+            errBox.hidden = false;
+            return;
+          }
           if (!confirmChecked) {
             errBox.textContent = t(lang, 'reportNeedConfirmCheck');
             errBox.hidden = false;
             return;
           }
           busy = true;
-          confirmBtn.disabled = true;
+          confirmBtn.disabled = saveDraftBtn.disabled = true;
           try {
             await SOMOY_API.confirmPrescription(activeMember.id, doc.id, doc);
             showToast(t(lang, 'rxConfirmedNoScheduleToast'));
             // Proceed to separate Schedule Proposal Review step!
-            navigate(`/prescriptions/${doc.id}/schedules`);
+            replaceRoute(`/prescriptions/${doc.id}/schedules`);
           } catch (err) {
             errBox.textContent = err.message;
             errBox.hidden = false;
           } finally {
             busy = false;
-            confirmBtn.disabled = isReadOnly;
+            confirmBtn.disabled = saveDraftBtn.disabled = isReadOnly;
           }
         },
       },
@@ -769,6 +789,7 @@ export function renderPrescriptionReviewScreen(ctx, docId) {
       )
     );
 
+    window.somoyAndroid?.ui?.review(ctx,doc,sourcePane,editorPane);
     root.appendChild(
       el(
         'div',
@@ -987,7 +1008,8 @@ export function renderPrescriptionProposalsScreen(ctx, docId) {
             try {
               const result = await SOMOY_API.activateSchedules(activeMember.id, doc.id, chosen);
               showToast(t(lang, 'rxProposalActivatedToast', { count: result.created.length }));
-              navigate(`/prescriptions/${doc.id}`);
+              if (result.created.length && window.somoyAndroid?.ui?.success(root,ctx,doc,chosen)) return;
+              replaceRoute(`/prescriptions/${doc.id}`);
             } catch (err) {
               errBox.textContent = err.message;
               errBox.hidden = false;
@@ -1017,9 +1039,12 @@ export function renderPrescriptionProposalsScreen(ctx, docId) {
             ),
             el('a', { className: 'btn btn-secondary btn-sm', href: routeHref(`/prescriptions/${doc.id}`) }, t(lang, 'rxProposalSkipBtn'))
           ),
-          errBox,
           cardsWrap,
-          el(
+          errBox,
+          !proposals.length || isReadOnly ? el('div', { className: 'sheet stack-sm' },
+            el('p', {}, lang === 'bn' ? 'চালু করার মতো নতুন রিমাইন্ডার নেই।' : 'No new reminders are available for this prescription.'),
+            el('a', { className: 'btn btn-primary', href: routeHref('/medicines') }, t(lang, 'navMedicines'))
+          ) : el(
             'div',
             { className: 'toolbar-group' },
             activateBtn,
@@ -1056,7 +1081,7 @@ export function renderPrescriptionDetailScreen(ctx, docId) {
         return;
       }
       if (doc.status === 'draft') {
-        navigate(`/prescriptions/${doc.id}/review`);
+        replaceRoute(`/prescriptions/${doc.id}/review`);
         return;
       }
 
@@ -1082,13 +1107,6 @@ export function renderPrescriptionDetailScreen(ctx, docId) {
           'div',
           { className: 'section-header', style: 'margin-bottom: 0;' },
           el('h2', { className: 'section-title' }, t(lang, 'rxLinkedSchedules')),
-          !isReadOnly
-            ? el(
-                'a',
-                { className: 'btn btn-primary btn-sm', href: routeHref(`/prescriptions/${doc.id}/schedules`) },
-                t(lang, 'rxReviewProposalsBtn')
-              )
-            : null
         )
       );
 
@@ -1158,6 +1176,9 @@ export function renderPrescriptionDetailScreen(ctx, docId) {
             el(
               'div',
               { className: 'page-actions' },
+              !isReadOnly && res.proposals.length > 0
+                ? el('a', { className: 'btn btn-primary btn-sm', href: routeHref(`/prescriptions/${doc.id}/schedules`) }, t(lang, 'rxReviewProposalsBtn'))
+                : el('a', { className: 'btn btn-secondary btn-sm', href: routeHref('/medicines') }, t(lang, 'navMedicines')),
               el('a', { className: 'btn btn-secondary btn-sm', href: routeHref('/documents') }, t(lang, 'actionBack')),
               isReadOnly ? null : renameDocumentButton(lang, activeMember.id, doc, () => load()),
               isReadOnly ? null : deleteDocumentButton(lang, activeMember.id, doc, () => navigate('/documents'))
