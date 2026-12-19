@@ -41,12 +41,25 @@ function stock(body) {
   };
 }
 
+async function browserSubscribed(id) {
+  if (!navigator.serviceWorker || window.Notification?.permission !== 'granted') return false;
+  try {
+    const registration = await navigator.serviceWorker.getRegistration('/assets/js/reminders-worker.js');
+    const subscription = await registration?.pushManager?.getSubscription();
+    if (!subscription) return false;
+    const status = await request(`${profilePath(id)}/push`, { fresh: true });
+    return status.endpoint === subscription.endpoint;
+  } catch { return false; }
+}
+
 async function enablePush(id) {
-  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
-  const permission = await Notification.requestPermission();
-  if (permission !== 'granted') return;
-  const { public_key: encoded } = await request(`${profilePath(id)}/push`);
-  if (!encoded) return;
+  const unavailable = () => new Error(copy('এই ব্রাউজারে রিমাইন্ডার চালু করা যায়নি।', 'Reminders are unavailable in this browser.'));
+  if (!navigator.serviceWorker || !window.PushManager || !window.Notification) throw unavailable();
+  if (await Notification.requestPermission() !== 'granted') {
+    throw new Error(copy('বিজ্ঞপ্তির অনুমতি দিন।', 'Allow notifications in browser settings to enable reminders.'));
+  }
+  const { public_key: encoded } = await request(`${profilePath(id)}/push`, { fresh: true });
+  if (!encoded) throw unavailable();
   const key = Uint8Array.from(atob(encoded.replaceAll('-', '+').replaceAll('_', '/')), char => char.charCodeAt(0));
   const registration = await navigator.serviceWorker.register('/assets/js/reminders-worker.js');
   if (!registration.active) {
@@ -71,7 +84,8 @@ async function enablePush(id) {
   const subscription = await registration.pushManager.getSubscription() || await registration.pushManager.subscribe({
     userVisibleOnly: true, applicationServerKey: key,
   });
-  await request(`${profilePath(id)}/push`, { method: 'PUT', body: subscription.toJSON() });
+  const result = await request(`${profilePath(id)}/push`, { method: 'PUT', body: subscription.toJSON() });
+  if (!result.subscribed) throw unavailable();
 }
 
 export const medicines = {
@@ -81,9 +95,13 @@ export const medicines = {
     if (includeHistory) query.set('include_daily_history', 'true');
     const [today, calendar] = await Promise.all([
       request(`${pathFor(id)}?${query}`, { fresh }),
-      includeHistory && profile.role === 'owner' ? request(`${profilePath(id)}/calendar`) : {},
+      !window.somoyAndroid && includeHistory && profile.role === 'owner' ? request(`${profilePath(id)}/calendar`) : {},
     ]);
-    return medicines.medicinesViewFrom(id, date, today, calendar);
+    const view = medicines.medicinesViewFrom(id, date, today, calendar);
+    if (!window.somoyAndroid && includeHistory && profile.role === 'owner') {
+      view.settings.remindersEnabled = Boolean(today.reminders_enabled && await browserSubscribed(id));
+    }
+    return view;
   },
   medicinesViewFrom(id, date, today, calendar = {}) {
     const profile = member(id);
@@ -92,8 +110,8 @@ export const medicines = {
     for (const plan of today.plans) {
       for (const dose of plan.doses) {
         const item = schedule(plan, dose.at, true);
-        const status = dose.status === 'missed' ? 'skipped' : dose.status;
-        const log = ['taken', 'skipped'].includes(status) ? { status } : null;
+        const status = dose.status;
+        const log = ['taken', 'skipped', 'missed'].includes(status) ? { status } : null;
         const snoozedUntil = dose.snoozed_until || null;
         groups[GROUP_BY_PERIOD[dose.period] || getTimeOfDayFromClock(dose.at)].push({ schedule: item, log, snoozedUntil, upcoming: status === 'upcoming' });
       }
@@ -103,7 +121,7 @@ export const medicines = {
       member: profile, selectedDate: date, groups, schedules,
       history: today.daily_history || [],
       settings: {
-        remindersEnabled: today.reminders_enabled, calendarAvailable: calendar.available,
+        remindersEnabled: window.somoyAndroid?.enabled(id) ?? today.reminders_enabled, calendarAvailable: calendar.available,
         calendarConnected: Boolean(calendar.connected), calendarLastSyncedAt: null, calendarSyncedCount: 0,
         routine: today.routine || null,
       },
@@ -168,11 +186,15 @@ export const medicines = {
     return request(dosePath(id, planId, 'supply'), { method: 'POST', body: stock(payload) });
   },
   async updateReminderSettings(id, { remindersEnabled, calendarAction }) {
+    if (window.somoyAndroid) {
+      if (typeof remindersEnabled === 'boolean') await window.somoyAndroid.set(id, remindersEnabled);
+      return;
+    }
     const path = profilePath(id);
     if (typeof remindersEnabled === 'boolean') {
-      const { routine } = await request(pathFor(id));
-      await request(`${path}/routine`, { method: 'PUT', body: { ...routine, reminders: remindersEnabled } });
-      if (remindersEnabled) await enablePush(id);
+      if (remindersEnabled) return enablePush(id);
+      const { routine } = await request(pathFor(id), { fresh: true });
+      await request(`${path}/routine`, { method: 'PUT', body: { ...routine, reminders: false } });
     } else if (calendarAction === 'connect') {
       const { url } = await request(`${path}/calendar/connect`, { method: 'POST' });
       location.assign(url);
